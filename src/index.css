@@ -135,6 +135,8 @@ button {
 
 .pane-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
   font-size: 0.8rem;
@@ -385,4 +387,33 @@ td {
 
 .different {
   background: #fde2e0;
+}
+
+.invisible {
+  fill: rgb(124 58 237 / 8%);
+  stroke: #7c3aed;
+  stroke-dasharray: 3 2;
+}
+
+.stack {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.stack ol {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.stack button {
+  white-space: nowrap;
 }

@@ -19,10 +19,13 @@ export type GlyphInfo = {
   end: [number, number]
 }
 
-/** A `Do` operator that led to an item, through a form XObject. */
+/** Why an item can't be seen. `clipped` and `same-colour` are worked out from boxes, so they are approximate. */
+export type Invisible = 'render-mode' | 'clipped' | 'same-colour' | 'hidden-layer' | 'hidden-annotation'
+
+/** What led to an item: a `Do` operator that runs a form XObject, or an annotation's appearance. */
 export type Via = {
-  kind: 'form'
-  /** The object number of the form's stream. */
+  kind: 'form' | 'annotation'
+  /** The object number of the form or appearance stream. */
   obj: number
   op: string
   spans: Span[]
@@ -43,13 +46,14 @@ type ItemBase = {
   /** Outermost first. Tells apart the copies of a form that is drawn more than once. */
   via: Via[]
   confidence: Confidence
-  /** The object number of the font, image or shading. */
+  invisible: Invisible | null
+  /** The object number of the font, image, shading or annotation. */
   obj: number | null
 }
 
 /** One thing painted on the page. */
 export type Item = ItemBase &
-  ({ kind: 'glyph'; glyph: GlyphInfo } | { kind: 'path' | 'image' | 'shading'; description: string })
+  ({ kind: 'glyph'; glyph: GlyphInfo } | { kind: 'path' | 'image' | 'shading' | 'annotation'; description: string })
 
 /** An item before it is placed on the page. */
-export type NewItem = Item extends infer I ? (I extends Item ? Omit<I, 'id' | 'clip' | 'via'> : never) : never
+export type NewItem = Item extends infer I ? (I extends Item ? Omit<I, 'id' | 'clip' | 'via' | 'invisible'> : never) : never

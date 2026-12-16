@@ -3,8 +3,10 @@ import type { PdfStructure } from '../structure/document.ts'
 import { type Box, intersect, type Page } from '../structure/pages.ts'
 import type { PdfDict, PdfString, PdfValue } from '../syntax/objects.ts'
 import type { Source, Span } from '../syntax/span.ts'
+import { BLACK, type Color, colorFrom, isSameColor, WHITE } from './color.ts'
 import { apply, boundingBox, IDENTITY, multiply, rectangle, type Matrix, type Quad } from './geometry.ts'
-import type { Item, NewItem, Via } from './item.ts'
+import type { Invisible, Item, NewItem, Via } from './item.ts'
+import { Layers } from './layers.ts'
 import { PathBuilder } from './path.ts'
 import { join, readStatements, type Statement } from './statements.ts'
 
@@ -15,6 +17,11 @@ type State = {
   ctm: Matrix
   clip: Box
   lineWidth: number
+  fill: Color
+  stroke: Color
+  /** False for patterns, separations and other spaces whose numbers aren't plain colours. */
+  isFillPlain: boolean
+  isStrokePlain: boolean
   font: LoadedFont | null
   fontSize: number
   charSpacing: number
@@ -29,6 +36,8 @@ type State = {
 /** Stops a form that multiplies itself, or a damaged page, from filling memory. */
 const MAX_ITEMS = 300_000
 const MAX_FORM_DEPTH = 24
+/** How many painted shapes to remember when looking for text in the same colour as its background. */
+const MAX_BACKDROPS = 5_000
 
 export type Interpreted = {
   items: Item[]
@@ -41,6 +50,7 @@ export function interpretPage(doc: PdfStructure, page: Page): Interpreted {
   const interpreter = new Interpreter(doc, page.cropBox)
   const sources = page.contents.flatMap((num) => doc.decode(num)?.source ?? [])
   interpreter.run(sources, page.resources)
+  interpreter.runAnnotations(page)
   return { items: interpreter.items, sources: [...interpreter.sources] }
 }
 
@@ -51,7 +61,7 @@ class Interpreter {
   #fonts = new Map<PdfDict, Font>()
   #state: State
   #initialState: Omit<State, 'clip'> = {
-    ctm: IDENTITY, lineWidth: 1, font: null, fontSize: 0, charSpacing: 0, wordSpacing: 0,
+    ctm: IDENTITY, lineWidth: 1, fill: BLACK, stroke: BLACK, isFillPlain: true, isStrokePlain: true, font: null, fontSize: 0, charSpacing: 0, wordSpacing: 0,
     scale: 1, leading: 0, rise: 0, renderMode: 0,
   }
   #stack: State[] = []
@@ -61,9 +71,18 @@ class Interpreter {
   #path = new PathBuilder()
   #clipsNext = false
   #via: Via[] = []
+  #pageBox: Box
+  #layers: Layers
+  /** One entry per open `BDC` or `BMC`: whether it hides its content. */
+  #markedContent: boolean[] = []
+  #isAnnotationHidden = false
+  /** Shapes painted so far, for finding what is behind an item. */
+  #backdrops: { box: Box; color: Color }[] = []
 
   constructor(doc: PdfStructure, pageBox: Box) {
     this.#doc = doc
+    this.#pageBox = pageBox
+    this.#layers = new Layers(doc)
     this.#state = { ...this.#initialState, clip: pageBox }
   }
 
@@ -100,6 +119,39 @@ class Interpreter {
         break
       case 'gs':
         this.#applyGraphicsState(operands[0], resources)
+        break
+
+      case 'g': case 'rg': case 'k':
+        state.fill = colorFrom(n)
+        state.isFillPlain = true
+        break
+      case 'G': case 'RG': case 'K':
+        state.stroke = colorFrom(n)
+        state.isStrokePlain = true
+        break
+      case 'cs':
+        state.isFillPlain = this.#isPlainColorSpace(operands[0], resources)
+        state.fill = state.isFillPlain ? BLACK : null
+        break
+      case 'CS':
+        state.isStrokePlain = this.#isPlainColorSpace(operands[0], resources)
+        state.stroke = state.isStrokePlain ? BLACK : null
+        break
+      case 'sc': case 'scn':
+        state.fill = state.isFillPlain ? colorFrom(n) : null
+        break
+      case 'SC': case 'SCN':
+        state.stroke = state.isStrokePlain ? colorFrom(n) : null
+        break
+
+      case 'BMC':
+        this.#markedContent.push(false)
+        break
+      case 'BDC':
+        this.#markedContent.push(this.#isHiddenContent(operands, resources))
+        break
+      case 'EMC':
+        this.#markedContent.pop()
         break
 
       case 'W': case 'W*':
@@ -172,7 +224,140 @@ class Interpreter {
 
   #add(item: NewItem) {
     if (this.items.length >= MAX_ITEMS) return
-    this.items.push({ ...item, id: this.items.length, clip: this.#state.clip, via: this.#via })
+    const invisible = this.#whyInvisible(item)
+    this.items.push({ ...item, id: this.items.length, clip: this.#state.clip, via: this.#via, invisible })
+
+    const isOpaqueShape = item.kind === 'image' || item.kind === 'shading' || (item.kind === 'path' && !'Ss'.includes(item.op))
+    if (invisible || !isOpaqueShape || this.#backdrops.length >= MAX_BACKDROPS) return
+    const box = intersect(boundingBox(item.quad), this.#state.clip)
+    if (box) this.#backdrops.push({ box, color: item.kind === 'path' ? this.#state.fill : null })
+  }
+
+  // ── Hidden content ───────────────────────────────────────────────────────
+
+  #whyInvisible(item: NewItem): Invisible | null {
+    if (this.#isAnnotationHidden) return 'hidden-annotation'
+    if (this.#markedContent.includes(true)) return 'hidden-layer'
+    const { clip, renderMode, fill, stroke } = this.#state
+    // Modes 3 and 7 paint nothing. Mode 7 only adds to the clip.
+    if (item.kind === 'glyph' && (renderMode === 3 || renderMode === 7)) return 'render-mode'
+
+    const box = boundingBox(item.quad)
+    const isOutside = box[2] < clip[0] || box[0] > clip[2] || box[3] < clip[1] || box[1] > clip[3]
+    if (isOutside || clip[0] === clip[2] || clip[1] === clip[3]) return 'clipped'
+
+    if (item.kind !== 'glyph' && item.kind !== 'path') return null
+    if (item.kind === 'glyph' && item.glyph.text?.trim() === '') return null // a space has no colour
+    const isStroke = item.kind === 'glyph' ? renderMode % 4 === 1 : 'Ss'.includes(item.op)
+    const isBoth = item.kind === 'glyph' ? renderMode % 4 === 2 : 'Bb'.includes(item.op[0])
+    const behind = this.#colorBehind(box)
+    const isHidden = isBoth
+      ? isSameColor(fill, behind) && isSameColor(stroke, behind)
+      : isSameColor(isStroke ? stroke : fill, behind)
+    return isHidden ? 'same-colour' : null
+  }
+
+  /** The colour of the topmost shape that covers a box completely. The page itself is white. */
+  #colorBehind([x0, y0, x1, y1]: Box): Color {
+    const middle = [(x0 + x1) / 2, (y0 + y1) / 2]
+    const backdrop = this.#backdrops.findLast(
+      ({ box }) => box[0] <= middle[0] && middle[0] <= box[2] && box[1] <= middle[1] && middle[1] <= box[3],
+    )
+    return backdrop ? backdrop.color : WHITE
+  }
+
+  #isPlainColorSpace(name: PdfValue | undefined, resources: PdfDict | null): boolean {
+    if (name?.type !== 'name') return false
+    if (/^(Device(Gray|RGB|CMYK)|Cal(Gray|RGB))$/.test(name.value)) return true
+    const { value } = this.#resource(resources, 'ColorSpace', name)
+    const family = value?.type === 'array' ? this.#doc.resolve(value.items[0]) : value
+    return family?.type === 'name' && /^(Device(Gray|RGB|CMYK)|Cal(Gray|RGB)|ICCBased)$/.test(family.value)
+  }
+
+  /** `/OC /Name BDC` marks content that belongs to a layer. */
+  #isHiddenContent([tag, name]: PdfValue[], resources: PdfDict | null): boolean {
+    if (tag?.type !== 'name' || tag.value !== 'OC' || name?.type !== 'name') return false
+    const properties = resources && this.#doc.dict(resources, 'Properties')
+    return this.#layers.isHidden(properties?.entries.get(name.value)?.value)
+  }
+
+  // ── Annotations ──────────────────────────────────────────────────────────
+
+  /** Annotations and form fields aren't in the page's content. They are painted after it. */
+  runAnnotations(page: Page) {
+    const annotations = this.#doc.get(page.dict, 'Annots')
+    for (const value of annotations?.type === 'array' ? annotations.items : []) {
+      const dict = this.#doc.resolve(value)
+      if (dict?.type === 'dict') this.#runAnnotation(dict, value.type === 'ref' ? value.num : null)
+    }
+  }
+
+  #runAnnotation(dict: PdfDict, obj: number | null) {
+    const rect = this.#doc.numbers(dict, 'Rect')
+    if (rect?.length !== 4) return
+    const [x0, x1] = [Math.min(rect[0], rect[2]), Math.max(rect[0], rect[2])]
+    const [y0, y1] = [Math.min(rect[1], rect[3]), Math.max(rect[1], rect[3])]
+    const subtype = this.#doc.name(dict, 'Subtype') ?? 'Annot'
+    const field = this.#fieldType(dict)
+    const spans = [(obj === null ? null : this.#doc.object(obj)?.span) ?? dict.span]
+
+    // Flag bits 2 and 6 are Hidden and NoView. A popup shows only when it is opened.
+    const flags = this.#doc.number(dict, 'F') ?? 0
+    this.#isAnnotationHidden =
+      (flags & 0b100010) !== 0 || subtype === 'Popup' || this.#layers.isHidden(dict.entries.get('OC')?.value)
+    this.#state = { ...this.#initialState, clip: this.#pageBox }
+    this.#markedContent = []
+    this.#via = []
+    this.#add({
+      kind: 'annotation',
+      op: subtype,
+      quad: rectangle(IDENTITY, x0, y0, x1, y1),
+      spans,
+      statement: spans,
+      confidence: 'exact',
+      obj,
+      description: field ? `${subtype} /${field}` : subtype,
+    })
+
+    const appearance = this.#appearance(dict)
+    const form = appearance === null ? null : this.#doc.object(appearance)?.value
+    if (appearance !== null && form?.type === 'stream') {
+      this.#state.ctm = this.#appearanceMatrix(form.dict, [x0, y0, x1, y1])
+      this.#runForm(appearance, form.dict, null, { kind: 'annotation', obj: appearance, op: subtype, spans })
+    }
+    this.#isAnnotationHidden = false
+  }
+
+  /** The stream for the normal appearance. A checkbox has one per state, chosen by `/AS`. */
+  #appearance(dict: PdfDict): number | null {
+    const ap = this.#doc.dict(dict, 'AP')
+    const normal = ap?.entries.get('N')?.value
+    const value = this.#doc.resolve(normal)
+    if (value?.type === 'stream') return normal?.type === 'ref' ? normal.num : null
+    const state = this.#doc.name(dict, 'AS')
+    const chosen = value?.type === 'dict' && state ? value.entries.get(state)?.value : null
+    return chosen?.type === 'ref' ? chosen.num : null
+  }
+
+  /** Scales and moves the appearance's box, after its own matrix, to fill the annotation's rectangle. */
+  #appearanceMatrix(form: PdfDict, [x0, y0, x1, y1]: Box): Matrix {
+    const [a, b, c, d] = this.#doc.numbers(form, 'BBox') ?? [0, 0, 1, 1]
+    const matrix = this.#doc.numbers(form, 'Matrix')
+    const box = boundingBox(rectangle(matrix?.length === 6 ? (matrix as Matrix) : IDENTITY, a, b, c, d))
+    const scaleX = box[2] > box[0] ? (x1 - x0) / (box[2] - box[0]) : 1
+    const scaleY = box[3] > box[1] ? (y1 - y0) / (box[3] - box[1]) : 1
+    return [scaleX, 0, 0, scaleY, x0 - box[0] * scaleX, y0 - box[1] * scaleY]
+  }
+
+  /** `/FT` may be on the field's parent instead of on the widget. */
+  #fieldType(dict: PdfDict): string | null {
+    let owner: PdfDict | null = dict
+    for (let hops = 0; owner && hops < 16; hops++) {
+      const type = this.#doc.name(owner, 'FT')
+      if (type) return type
+      owner = this.#doc.dict(owner, 'Parent')
+    }
+    return null
   }
 
   #applyGraphicsState(name: PdfValue | undefined, resources: PdfDict | null) {
@@ -242,9 +427,11 @@ class Interpreter {
     const { value, obj } = this.#resource(resources, 'XObject', statement.operands[0])
     if (value?.type !== 'stream' || obj === null) return
     const subtype = this.#doc.name(value.dict, 'Subtype')
+    this.#markedContent.push(this.#layers.isHidden(value.dict.entries.get('OC')?.value))
     if (subtype === 'Form') {
       this.#runForm(obj, value.dict, resources, { kind: 'form', obj, op: 'Do', spans: statement.spans })
     } else if (subtype === 'Image') this.#paintImage(value.dict, statement, obj)
+    this.#markedContent.pop()
   }
 
   #paintInlineImage(dict: PdfDict, statement: Statement) {
@@ -277,7 +464,9 @@ class Interpreter {
     const saved = {
       state: this.#state, stack: this.#stack, via: this.#via, path: this.#path,
       textMatrix: this.#textMatrix, lineMatrix: this.#lineMatrix,
+      markedContent: this.#markedContent,
     }
+    this.#markedContent = [...saved.markedContent]
     const matrix = this.#doc.numbers(dict, 'Matrix')
     this.#state = { ...saved.state }
     this.#stack = []
@@ -295,6 +484,7 @@ class Interpreter {
     this.#path = saved.path
     this.#textMatrix = saved.textMatrix
     this.#lineMatrix = saved.lineMatrix
+    this.#markedContent = saved.markedContent
   }
 
   /** Looks up a named resource, and the object number it has if it is indirect. */

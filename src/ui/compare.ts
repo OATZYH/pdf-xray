@@ -21,7 +21,8 @@ type Glyph = { id: number; text: string; origin: [number, number]; end: [number,
  */
 export function compareText(items: Item[], runs: TextRun[]): Comparison {
   const glyphs: Glyph[] = items.flatMap((item) => {
-    if (item.kind !== 'glyph') return []
+    // pdf.js's page text leaves annotations out.
+    if (item.kind !== 'glyph' || item.via.some(({ kind }) => kind === 'annotation')) return []
     const { id, glyph } = item
     const text = normalise(glyph.text ?? '')
     return text || glyph.text === null ? [{ id, text, origin: glyph.origin, end: glyph.end }] : []

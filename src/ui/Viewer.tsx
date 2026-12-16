@@ -189,6 +189,7 @@ export function Viewer({ file }: { file: OpenFile }) {
             onPageChange={changePage}
             items={page?.items ?? NO_ITEMS}
             selected={selection?.items ?? []}
+            isPinned={pinned !== null}
             onHover={hoverItem}
             onPin={pinItem}
           />

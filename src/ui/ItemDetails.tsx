@@ -1,5 +1,5 @@
 import type { Item } from '../pdf/content/item.ts'
-import { confidenceLabel, strings } from './strings.ts'
+import { confidenceLabel, invisibleLabel, strings } from './strings.ts'
 
 /** What an item is: for a glyph, its bytes, glyph id and Unicode value. */
 export function ItemDetails({ item }: { item: Item }) {
@@ -7,6 +7,7 @@ export function ItemDetails({ item }: { item: Item }) {
     <p className="details">
       <span lang="en">{describe(item)}</span>
       <span className={`confidence ${item.confidence}`}>{confidenceLabel(item.confidence)}</span>
+      {item.invisible && <span className="confidence approximate">{invisibleLabel(item.invisible)}</span>}
     </p>
   )
 }

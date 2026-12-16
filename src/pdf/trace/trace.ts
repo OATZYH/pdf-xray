@@ -8,7 +8,7 @@ import { valueAt } from './value-at.ts'
 /** One hop between an item on the page and the bytes of the file. */
 export type TraceStep = {
   kind:
-    | 'glyph' | 'path' | 'image' | 'shading' | 'operator' | 'form' | 'value' | 'object' | 'stream' | 'font' | 'page' | 'pages' | 'catalog'
+    | 'glyph' | 'path' | 'image' | 'shading' | 'annotation' | 'operator' | 'form' | 'value' | 'object' | 'stream' | 'font' | 'page' | 'pages' | 'catalog'
     | 'object-stream' | 'xref-row' | 'byte' | 'trailer' | 'startxref' | 'header'
   /** An object number, or a byte offset for `operator`, `byte` and `startxref`. */
   num?: number
@@ -23,6 +23,16 @@ export type Located = { steps: TraceStep[]; items: number[] }
 
 /** Follows an item down through every layer of the file. */
 export function traceItem(doc: PdfStructure, page: Page, item: Item, strong = item.spans): TraceStep[] {
+  if (item.kind === 'annotation') {
+    // It has no operator: the annotation's dictionary is the nearest layer.
+    return [
+      { kind: 'annotation', text: item.description, spans: strong, isStrong: true },
+      ...(item.obj === null ? [] : objectStep(doc, item.obj)),
+      ...pagePath(doc, page),
+      ...location(doc, item.obj ?? page.num),
+      ...fileEnds(doc),
+    ]
+  }
   const text = item.kind === 'glyph' ? (item.glyph.text ?? undefined) : item.description
   return [{ kind: item.kind, text, spans: [] }, ...traceOperator(doc, page, item.op, strong, item.obj, item.via)]
 }
@@ -43,7 +53,8 @@ function traceOperator(
     ...rawBytes(doc, strong),
     ...(stream === null ? [] : objectStep(doc, stream)),
     ...(resource === null ? [] : objectStep(doc, resource)),
-    ...via.toReversed().flatMap(({ op: caller, spans }): TraceStep[] => {
+    ...via.toReversed().flatMap(({ kind, op: caller, spans }): TraceStep[] => {
+      if (kind === 'annotation') return [{ kind: 'annotation', text: caller, spans }]
       const { source, start } = spans.at(-1)!
       return [
         { kind: 'form', text: caller, num: start, spans },

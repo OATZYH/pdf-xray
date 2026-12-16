@@ -1,5 +1,5 @@
 // All Thai UI text lives here. PDF terms stay in English.
-import type { Confidence } from '../pdf/content/item.ts'
+import type { Confidence, Invisible, Item } from '../pdf/content/item.ts'
 import type { Problem } from '../pdf/structure/document.ts'
 import type { TraceStep } from '../pdf/trace/trace.ts'
 
@@ -43,6 +43,9 @@ export const strings = {
   noUnicode: 'ไม่มีค่า Unicode',
   unsupportedCMap: 'แยกเป็นราย glyph ไม่ได้ เพราะ CMap นี้ยังไม่รองรับ',
   filePosition: 'ตำแหน่งในไฟล์',
+  showInvisible: 'แสดงสิ่งที่มองไม่เห็น',
+  invisibleCount: (count: number) => `${count} รายการ`,
+  stack: (count: number) => `ซ้อนกันตรงนี้ ${count} รายการ (Alt + เลื่อนล้อเมาส์เพื่อสลับ)`,
   noContent: 'หน้านี้ไม่มี content stream',
   fileSize: (size: number) => `${size.toLocaleString('th-TH')} ไบต์`,
 }
@@ -55,6 +58,21 @@ export function confidenceLabel(confidence: Confidence): string {
   }
 }
 
+export function invisibleLabel(reason: Invisible): string {
+  switch (reason) {
+    case 'render-mode': return 'มองไม่เห็น: text render mode 3 หรือ 7'
+    case 'clipped': return 'มองไม่เห็น: อยู่นอก clip (โดยประมาณ)'
+    case 'same-colour': return 'มองไม่เห็น: สีเดียวกับพื้นหลัง (โดยประมาณ)'
+    case 'hidden-layer': return 'มองไม่เห็น: อยู่ใน layer ที่ปิดอยู่'
+    case 'hidden-annotation': return 'มองไม่เห็น: annotation ถูกซ่อน'
+  }
+}
+
+/** An item in the list of overlapping items. */
+export function itemLabel(item: Item): string {
+  return item.kind === 'glyph' ? `glyph "${item.glyph.text ?? '?'}"` : `${item.kind} ${item.description}`
+}
+
 /** A step of the breadcrumb. These are PDF terms, so they stay in English. */
 export function stepLabel({ kind, num, text }: TraceStep): string {
   switch (kind) {
@@ -62,6 +80,7 @@ export function stepLabel({ kind, num, text }: TraceStep): string {
     case 'path': return `path (${text})`
     case 'image': return `image ${text}`
     case 'shading': return `shading ${text}`
+    case 'annotation': return `annotation ${text}`
     case 'form': return `${text} @ stream+${num}`
     case 'operator': return `${text} @ stream+${num}`
     case 'value': return text ? `/${text}` : 'value'
