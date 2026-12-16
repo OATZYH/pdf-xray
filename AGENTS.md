@@ -14,7 +14,7 @@ Read first: `docs/architecture.md`, `docs/adr/`, `docs/implementation-plan.md`. 
 - Every token carries a span `[start, end)`, in bytes, that names its source (`src/pdf/syntax/span.ts`).
 - `parse(bytes)` in `src/pdf/index.ts` is the parser's only entry point.
 - Only `fixtures/sample.pdf` is used in automated tests. Use the other fixtures for manual checks (ADR-008).
-- Thai UI text goes in `src/ui/strings.ts`. PDF terms stay in English.
+- Thai UI text goes in `src/ui/strings.ts`, and the example files' explanations in `src/ui/presets.ts`. PDF terms stay in English.
 - Never edit `third_party/`. Don't edit generated files; change `scripts/prepare.ts`.
 
 There is no design system yet. The colours in `src/index.css` are placeholders.

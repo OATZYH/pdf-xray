@@ -5,6 +5,8 @@ A learning tool that shows a rendered PDF page next to the raw data behind it. H
 ## What you can do
 
 - **Hover** anything on the page, in the decoded stream, in the raw bytes or in the object tree. **Click** to pin it, and press Esc to let go.
+- Pick an **example file** from the menu. Each one explains what it shows and what to try.
+- Click the header of a panel on the right to **collapse** it. Collapse both to give the page the full width.
 - **Alt + scroll** to reach items underneath others.
 - Show invisible content, such as OCR text layers and white-on-white text.
 - Switch the raw bytes to hex, or put one operator per line in the decoded stream.

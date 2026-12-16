@@ -110,8 +110,7 @@ export function traceOffset(
     steps: value
       ? [{ kind: 'value', text: value.key ?? undefined, spans: [value.span], isStrong: true }, first, ...rest]
       : [{ ...first, isStrong: true }, ...rest], // on `5 0 obj` or `endobj`, so it's the whole object
-    // An older version of an object doesn't draw anything any more.
-    items: doc.object(object.num) === object ? itemsFrom(items, object.num) : [],
+    items: itemsOf(doc, items, object),
   }
 }
 
@@ -124,7 +123,7 @@ function traceRow(doc: PdfStructure, page: Page | null, items: Item[], key: stri
   if (!object) return { steps: [step], items: [] }
   // The row comes first here, so leave out its usual place in the chain.
   const rest = traceObject(doc, page, object).filter(({ kind, num }) => kind !== 'xref-row' || num !== entry.num)
-  return { steps: [step, ...rest], items: itemsFrom(items, object.num) }
+  return { steps: [step, ...rest], items: itemsOf(doc, items, object) }
 }
 
 function traceDecoded(
@@ -185,6 +184,11 @@ function traceDecoded(
     }
   }
   return { steps: traceObject(doc, page, stream), items: [] }
+}
+
+/** Like `itemsFrom`, but empty for an older version of an object, which no longer draws anything. */
+function itemsOf(doc: PdfStructure, items: Item[], object: IndirectObject): number[] {
+  return doc.object(object.num) === object ? itemsFrom(items, object.num) : []
 }
 
 /** Items drawn by an object's stream, with its font or image, or through it as a form. */

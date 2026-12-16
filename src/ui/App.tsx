@@ -1,20 +1,25 @@
-import { type ChangeEvent, type DragEvent, useEffect, useState } from 'react'
-import sampleUrl from '../../fixtures/sample.pdf?url&no-inline'
+import { type ChangeEvent, type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { PdfRenderer } from '../render/pdf-page.ts'
 import { Inspector } from './inspector.ts'
+import { PresetGuide, PresetMenu } from './PresetMenu.tsx'
+import { type Preset, presets } from './presets.ts'
 import { strings } from './strings.ts'
 import { type OpenFile, Viewer } from './Viewer.tsx'
 
 /** Larger files still open, after a warning (architecture §2). */
 const DESIGN_LIMIT = 30 * 1024 * 1024
 
-type Input = { name: string; bytes: Uint8Array }
+type Input = { name: string; bytes: Uint8Array; preset?: Preset }
 type Result = { input: Input; file?: OpenFile; error?: string }
 
-async function loadSample(): Promise<Input> {
-  const response = await fetch(sampleUrl)
+async function readPreset(preset: Preset): Promise<Input> {
+  const response = await fetch(preset.url)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return { name: 'sample.pdf', bytes: new Uint8Array(await response.arrayBuffer()) }
+  return { name: preset.name, bytes: new Uint8Array(await response.arrayBuffer()), preset }
+}
+
+async function readFile(file: File): Promise<Input> {
+  return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }
 }
 
 export function App() {
@@ -26,16 +31,25 @@ export function App() {
   const file = current?.file
   const error = loadError ?? current?.error
 
-  useEffect(() => {
-    loadSample().then(
-      // Keep a file the user opened while the sample was still loading.
-      (sample) => setInput((existing) => existing ?? sample),
+  // Counts choices, so a slow download can't replace a file that was chosen after it.
+  const latest = useRef(0)
+  const load = useCallback((reading: Promise<Input>, failure: string) => {
+    const request = ++latest.current
+    reading.then(
+      (loaded) => {
+        if (request !== latest.current) return
+        setLoadError(null)
+        setInput(loaded)
+      },
       (reason: unknown) => {
         console.error(reason)
-        setLoadError(strings.sampleFailed)
+        if (request === latest.current) setLoadError(failure)
       },
     )
   }, [])
+  const openPreset = useCallback((preset: Preset) => load(readPreset(preset), strings.presetFailed), [load])
+
+  useEffect(() => openPreset(presets[0]), [openPreset])
 
   useEffect(() => {
     if (!input) return
@@ -66,26 +80,18 @@ export function App() {
     }
   }, [input])
 
-  async function open(chosen: File | undefined) {
-    if (!chosen) return
-    try {
-      const bytes = new Uint8Array(await chosen.arrayBuffer())
-      setLoadError(null)
-      setInput({ name: chosen.name, bytes })
-    } catch (reason) {
-      console.error(reason)
-      setLoadError(strings.openFailed)
-    }
+  function open(chosen: File | undefined) {
+    if (chosen) load(readFile(chosen), strings.openFailed)
   }
 
   function choose(event: ChangeEvent<HTMLInputElement>) {
-    void open(event.target.files?.[0])
+    open(event.target.files?.[0])
     event.target.value = '' // lets the same file be chosen again
   }
 
   function drop(event: DragEvent) {
     event.preventDefault()
-    void open(event.dataTransfer.files[0])
+    open(event.dataTransfer.files[0])
   }
 
   return (
@@ -96,6 +102,7 @@ export function App() {
           <input type="file" accept="application/pdf,.pdf" onChange={choose} />
           {strings.openFile}
         </label>
+        <PresetMenu current={input?.preset} onChoose={openPreset} />
         <p className="hint">{strings.dropHint} · {strings.privacy}</p>
         {file && (
           <p className="file-info">
@@ -103,6 +110,7 @@ export function App() {
           </p>
         )}
       </header>
+      {input?.preset && <PresetGuide key={input.preset.name} preset={input.preset} />}
       {input && input.bytes.length > DESIGN_LIMIT && (
         <p role="status" className="warning">{strings.largeFile(Math.round(input.bytes.length / 1024 / 1024))}</p>
       )}

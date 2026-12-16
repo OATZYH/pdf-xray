@@ -6,6 +6,7 @@ import type { DocumentInfo, PageInfo, SourceView } from '../protocol.ts'
 import type { PdfRenderer } from '../render/pdf-page.ts'
 import { Breadcrumb } from './Breadcrumb.tsx'
 import { ByteList, type ByteSection } from './ByteList.tsx'
+import { DataColumn, STRIP_WIDTH } from './DataColumn.tsx'
 import type { Inspector } from './inspector.ts'
 import { ItemDetails } from './ItemDetails.tsx'
 import { ObjectTree } from './ObjectTree.tsx'
@@ -33,7 +34,9 @@ export function Viewer({ file }: { file: OpenFile }) {
   const [isPretty, setPretty] = useState(false)
   const [isHex, setHex] = useState(false)
   const [isQpdfOpen, setQpdfOpen] = useState(false)
+  const [dataOpen, setDataOpen] = useState(true)
   const tree = useRef<PanelImperativeHandle>(null)
+  const data = useRef<PanelImperativeHandle>(null)
 
   useEffect(() => {
     let active = true
@@ -205,35 +208,37 @@ export function Viewer({ file }: { file: OpenFile }) {
           />
         </Panel>
         <Separator className="divider-x" />
-        <Panel id="data" minSize="20%">
-          <Group orientation="vertical">
-            <Panel id="decoded" minSize="15%">
-              <Pane
-                title={strings.decodedStream}
-                actions={<button type="button" aria-pressed={isPretty} onClick={() => setPretty(!isPretty)}>{strings.pretty}</button>}
-              >
-                {page && page.sources.length === 0 ? (
-                  <p className="note">{strings.noContent}</p>
-                ) : (
-                  <ByteList sections={decodedSections} {...listProps} />
-                )}
-              </Pane>
-            </Panel>
-            <Separator className="divider-y" />
-            <Panel id="raw" minSize="15%">
-              <Pane
-                title={strings.rawBytes}
-                actions={
-                  <>
-                    <button type="button" onClick={() => setQpdfOpen(true)}>{strings.qpdf}</button>
-                    <button type="button" aria-pressed={isHex} onClick={() => setHex(!isHex)}>hex</button>
-                  </>
-                }
-              >
-                <ByteList sections={rawSections} isHex={isHex} {...listProps} />
-              </Pane>
-            </Panel>
-          </Group>
+        <Panel
+          panelRef={data}
+          id="data"
+          collapsible
+          collapsedSize={STRIP_WIDTH}
+          minSize="20%"
+          onResize={(size) => setDataOpen(size.inPixels > STRIP_WIDTH + 1)}
+        >
+          <DataColumn
+            column={data}
+            isColumnOpen={dataOpen}
+            decoded={{
+              title: strings.decodedStream,
+              actions: <button type="button" aria-pressed={isPretty} onClick={() => setPretty(!isPretty)}>{strings.pretty}</button>,
+              content: page && page.sources.length === 0 ? (
+                <p className="note">{strings.noContent}</p>
+              ) : (
+                <ByteList sections={decodedSections} {...listProps} />
+              ),
+            }}
+            raw={{
+              title: strings.rawBytes,
+              actions: (
+                <>
+                  <button type="button" onClick={() => setQpdfOpen(true)}>{strings.qpdf}</button>
+                  <button type="button" aria-pressed={isHex} onClick={() => setHex(!isHex)}>hex</button>
+                </>
+              ),
+              content: <ByteList sections={rawSections} isHex={isHex} {...listProps} />,
+            }}
+          />
         </Panel>
       </Group>
     </>
