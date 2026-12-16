@@ -255,11 +255,11 @@ There is one deployed environment, production on GitHub Pages. Each push to `mai
 | [003](adr/003-hand-written-typescript-parser.md) | Hand-written TypeScript parser | Accepted |
 | [004](adr/004-spans-and-sources.md) | Spans that name their source | Accepted |
 | [005](adr/005-worker-owns-structure.md) | Worker owns structure, UI holds bytes and geometry | Accepted |
-| [006](adr/006-bounded-scroll-windows.md) | Bounded scroll windows in the raw panes | Proposed; deferred to FEAT-006 |
+| [006](adr/006-bounded-scroll-windows.md) | Bounded scroll windows in the raw panes | Accepted |
 | [007](adr/007-cmap-support.md) | Identity and embedded CMaps only | Accepted |
 | [008](adr/008-light-testing.md) | One smoke test plus in-app comparison | Accepted |
 
-"Accepted" means you decided it in the handoff or on 2026-12-17. "Proposed" means it still needs your decision.
+"Accepted" means you decided it in the handoff or on 2026-12-17. ADR-006 was decided while building FEAT-006.
 
 ## 10. Quality scenarios
 

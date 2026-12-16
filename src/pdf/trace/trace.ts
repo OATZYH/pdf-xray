@@ -85,7 +85,7 @@ export function traceOffset(
 
 /** An xref row, in the file or in a decoded xref stream, and the object it points to. */
 function traceRow(doc: PdfStructure, page: Page | null, items: Item[], key: string, offset: number): Located | null {
-  const entry = doc.entryAtRow((row) => contains(row, key, offset))?.entry
+  const entry = doc.entryAtRow(key, offset)
   if (!entry) return null
   const step: TraceStep = { kind: 'xref-row', num: entry.num, spans: [entry.row!], isStrong: true }
   const object = doc.read(entry)

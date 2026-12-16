@@ -226,12 +226,13 @@ export function latin1(bytes: Uint8Array, start = 0, end = bytes.length): string
 
 /** Finds `text` in `bytes`, searching `[from, to)`. Returns -1 if it isn't there. */
 export function indexOf(bytes: Uint8Array, text: string, from = 0, to = bytes.length): number {
+  // Searching a view keeps the fast built-in search from running on past `to`.
+  const range = bytes.subarray(from, to)
   const first = text.charCodeAt(0)
-  const last = to - text.length
-  for (let i = bytes.indexOf(first, from); i >= 0 && i <= last; i = bytes.indexOf(first, i + 1)) {
+  for (let i = range.indexOf(first); i >= 0; i = range.indexOf(first, i + 1)) {
     let n = 1
-    while (n < text.length && bytes[i + n] === text.charCodeAt(n)) n++
-    if (n === text.length) return i
+    while (n < text.length && range[i + n] === text.charCodeAt(n)) n++
+    if (n === text.length) return from + i
   }
   return -1
 }

@@ -29,6 +29,7 @@ export function Viewer({ file }: { file: OpenFile }) {
   const [hover, setHover] = useState<Selection | null>(null)
   const [pinned, setPinned] = useState<Selection | null>(null)
   const [treeOpen, setTreeOpen] = useState(false)
+  const [isHex, setHex] = useState(false)
   const [isQpdfOpen, setQpdfOpen] = useState(false)
   const tree = useRef<PanelImperativeHandle>(null)
 
@@ -208,9 +209,14 @@ export function Viewer({ file }: { file: OpenFile }) {
             <Panel id="raw" minSize="15%">
               <Pane
                 title={strings.rawBytes}
-                actions={<button type="button" onClick={() => setQpdfOpen(true)}>{strings.qpdf}</button>}
+                actions={
+                  <>
+                    <button type="button" onClick={() => setQpdfOpen(true)}>{strings.qpdf}</button>
+                    <button type="button" aria-pressed={isHex} onClick={() => setHex(!isHex)}>hex</button>
+                  </>
+                }
               >
-                <ByteList sections={rawSections} {...listProps} />
+                <ByteList sections={rawSections} isHex={isHex} {...listProps} />
               </Pane>
             </Panel>
           </Group>

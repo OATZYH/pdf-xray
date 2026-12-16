@@ -191,9 +191,24 @@ button:disabled {
   stroke: #b45309;
 }
 
-.bytes {
+.bytes-frame {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.bytes {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+}
+
+.position {
+  margin: 4px 12px;
+}
+
+.binary {
+  color: var(--muted);
 }
 
 .byte-rows {

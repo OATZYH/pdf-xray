@@ -1,7 +1,7 @@
 import { decode, type FilterSpec } from '../filters/decode.ts'
 import { indexOf, isWhitespace, Lexer } from '../syntax/lexer.ts'
 import { parseValue, type PdfDict, type PdfStream, type PdfValue } from '../syntax/objects.ts'
-import type { DecodedId, Source, Span } from '../syntax/span.ts'
+import { contains, type DecodedId, type Source, sourceKey, type Span } from '../syntax/span.ts'
 import { readHeader, type Header } from './header.ts'
 import { isXrefStream, readXrefStreamRows, xrefStreamRanges } from './xref-stream.ts'
 import { readStartXref, readXrefTable, type XrefEntry, type XrefSection } from './xref.ts'
@@ -86,9 +86,13 @@ export class PdfStructure {
   }
 
   /** The xref row at a position in the file or in a decoded xref stream. */
-  entryAtRow(isInside: (row: Span) => boolean): { entry: XrefEntry; section: XrefSection } | null {
-    for (const section of this.sections) {
-      for (const entry of section.entries.values()) if (entry.row && isInside(entry.row)) return { entry, section }
+  entryAtRow(key: string, offset: number): XrefEntry | null {
+    for (const { span, object, entries } of this.sections) {
+      // Checked first because a large file has hundreds of thousands of rows.
+      const source = object && this.decodeObject(object)?.source.id
+      const mayContain = source ? sourceKey(source) === key : contains(span, key, offset)
+      if (!mayContain) continue
+      for (const entry of entries.values()) if (entry.row && contains(entry.row, key, offset)) return entry
     }
     return null
   }

@@ -1,5 +1,5 @@
 import { parse, type PdfDocument } from '../pdf/index.ts'
-import { verbatimRows } from '../pdf/syntax/rows.ts'
+import { fileRows, verbatimRows } from '../pdf/syntax/rows.ts'
 import type { Source } from '../pdf/syntax/span.ts'
 import type { InspectorApi, Request, Response, SourceView } from '../protocol.ts'
 
@@ -24,7 +24,7 @@ const api: InspectorApi = {
       pageCount: current.pages.length,
       isEncrypted: current.structure.isEncrypted,
       problems: current.structure.problems,
-      rows: verbatimRows(bytes),
+      rows: fileRows(bytes),
     }
   },
   getPage(index) {

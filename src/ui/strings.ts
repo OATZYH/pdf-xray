@@ -42,6 +42,7 @@ export const strings = {
   close: 'ปิด',
   noUnicode: 'ไม่มีค่า Unicode',
   unsupportedCMap: 'แยกเป็นราย glyph ไม่ได้ เพราะ CMap นี้ยังไม่รองรับ',
+  filePosition: 'ตำแหน่งในไฟล์',
   noContent: 'หน้านี้ไม่มี content stream',
   fileSize: (size: number) => `${size.toLocaleString('th-TH')} ไบต์`,
 }
