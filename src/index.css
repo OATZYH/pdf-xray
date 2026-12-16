@@ -282,3 +282,72 @@ button:disabled {
   max-height: 8em;
   overflow: auto;
 }
+
+button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+}
+
+.badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #d8f3dc;
+}
+
+.badge.bad {
+  background: #fde2e0;
+}
+
+.pdfjs-run {
+  fill: none;
+  stroke: #2563eb;
+  stroke-dasharray: 4 2;
+}
+
+.mismatched {
+  fill: rgb(220 38 38 / 25%);
+  stroke: #b42318;
+}
+
+dialog {
+  margin: auto;
+  width: min(640px, 90vw);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+dialog form {
+  display: grid;
+  gap: 10px;
+}
+
+dialog h2 {
+  font-size: 1rem;
+}
+
+dialog textarea {
+  font: 12px ui-monospace, Menlo, Consolas, monospace;
+}
+
+.table-scroll {
+  max-height: 40vh;
+  overflow: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+th,
+td {
+  padding: 2px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.different {
+  background: #fde2e0;
+}

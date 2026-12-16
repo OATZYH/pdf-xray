@@ -80,6 +80,11 @@ export class PdfStructure {
     return null
   }
 
+  /** The entry in force for every object. */
+  entries(): Iterable<XrefEntry> {
+    return this.#entries.values()
+  }
+
   /** The xref row at a position in the file or in a decoded xref stream. */
   entryAtRow(isInside: (row: Span) => boolean): { entry: XrefEntry; section: XrefSection } | null {
     for (const section of this.sections) {

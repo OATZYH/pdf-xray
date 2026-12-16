@@ -24,11 +24,15 @@ export type PageInfo = {
   problems: Problem[]
 }
 
+/** Where the current version of an object is, as text. */
+export type XrefLocation = { num: number; gen: number; text: string }
+
 export type InspectorApi = {
   open(bytes: Uint8Array<ArrayBuffer>): DocumentInfo
   getPage(index: number): PageInfo
   /** A decoded stream that isn't part of the page, such as an object stream. */
   getSource(id: DecodedId): SourceView | null
+  xref(): XrefLocation[]
   trace(page: number, item: number): TraceStep[]
   traceAt(page: number, source: SourceId, offset: number): Located | null
 }

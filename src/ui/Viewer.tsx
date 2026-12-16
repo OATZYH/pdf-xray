@@ -9,6 +9,7 @@ import { ByteList, type ByteSection } from './ByteList.tsx'
 import type { Inspector } from './inspector.ts'
 import { PagePane } from './PagePane.tsx'
 import { Pane } from './Pane.tsx'
+import { QpdfDialog } from './QpdfDialog.tsx'
 import { highlightsOf, type Selection, selectItem } from './selection.ts'
 import { problemLabel, strings } from './strings.ts'
 import { Term } from './Term.tsx'
@@ -27,6 +28,7 @@ export function Viewer({ file }: { file: OpenFile }) {
   const [hover, setHover] = useState<Selection | null>(null)
   const [pinned, setPinned] = useState<Selection | null>(null)
   const [treeOpen, setTreeOpen] = useState(false)
+  const [isQpdfOpen, setQpdfOpen] = useState(false)
   const tree = useRef<PanelImperativeHandle>(null)
 
   useEffect(() => {
@@ -152,6 +154,7 @@ export function Viewer({ file }: { file: OpenFile }) {
           <ul>{problems.map((problem, i) => <li key={i}>{problemLabel(problem)}</li>)}</ul>
         </details>
       )}
+      {isQpdfOpen && <QpdfDialog inspector={inspector} onClose={() => setQpdfOpen(false)} />}
       <Group className="panes">
         <Panel
           panelRef={tree}
@@ -197,7 +200,10 @@ export function Viewer({ file }: { file: OpenFile }) {
             </Panel>
             <Separator className="divider-y" />
             <Panel id="raw" minSize="15%">
-              <Pane title={strings.rawBytes}>
+              <Pane
+                title={strings.rawBytes}
+                actions={<button type="button" onClick={() => setQpdfOpen(true)}>{strings.qpdf}</button>}
+              >
                 <ByteList sections={rawSections} {...listProps} />
               </Pane>
             </Panel>

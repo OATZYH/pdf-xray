@@ -39,6 +39,12 @@ const api: InspectorApi = {
     const decoded = opened().structure.decode(id.obj, id.revision)
     return decoded && view(decoded.source)
   },
+  xref: () =>
+    [...opened().structure.entries()].flatMap((entry) => {
+      if (entry.type === 'free') return []
+      const text = entry.type === 'offset' ? String(entry.offset) : `ObjStm ${entry.stream} [${entry.index}]`
+      return [{ num: entry.num, gen: entry.gen, text }]
+    }),
   trace: (page, item) => opened().trace(page, item),
   traceAt: (page, source, offset) => opened().traceAt(page, source, offset),
 }

@@ -31,6 +31,14 @@ export const strings = {
   zoomIn: 'ขยาย',
   zoomOut: 'ย่อ',
   problems: (count: number) => `พบปัญหาในไฟล์ ${count} รายการ`,
+  compare: 'เทียบกับ pdf.js',
+  mismatches: (count: number, total: number) =>
+    count === 0 ? `ตรงกันทั้ง ${total} ตัว` : `ต่างกัน ${count} จาก ${total} ตัว`,
+  qpdf: 'เทียบกับ qpdf',
+  qpdfTitle: 'เทียบตำแหน่ง object กับ qpdf',
+  qpdfHelp: 'วางผลลัพธ์จากคำสั่งนี้:',
+  qpdfResult: (different: number, total: number) => `ต่างกัน ${different} จาก ${total} object`,
+  close: 'ปิด',
   noContent: 'หน้านี้ไม่มี content stream',
   fileSize: (size: number) => `${size.toLocaleString('th-TH')} ไบต์`,
 }

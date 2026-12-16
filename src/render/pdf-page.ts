@@ -14,6 +14,9 @@ export type PageView = {
   toScreen(x: number, y: number): [number, number]
 }
 
+/** A run of text as pdf.js sees it, with the ends of its baseline in PDF space. */
+export type TextRun = { text: string; origin: [number, number]; end: [number, number]; height: number }
+
 export class PdfRenderer {
   #loading
 
@@ -56,6 +59,20 @@ export class PdfRenderer {
       toPdf: (x, y) => viewport.convertToPdfPoint(x, y) as [number, number],
       toScreen: (x, y) => viewport.convertToViewportPoint(x, y) as [number, number],
     }
+  }
+
+  /** The page's text runs, for comparing with our own positions. */
+  async textRuns(index: number): Promise<TextRun[]> {
+    const pdf = await this.#loading.promise
+    const page = await pdf.getPage(index + 1)
+    const { items } = await page.getTextContent()
+    return items.flatMap((item) => {
+      if (!('str' in item) || item.dir === 'ttb') return []
+      const [a, b, , , x, y] = item.transform as number[]
+      const size = Math.hypot(a, b) || 1
+      const end: [number, number] = [x + (a / size) * item.width, y + (b / size) * item.width]
+      return [{ text: item.str, origin: [x, y] as [number, number], end, height: item.height }]
+    })
   }
 
   dispose() {
