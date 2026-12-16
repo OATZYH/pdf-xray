@@ -139,7 +139,7 @@ graph LR
 
 | Check | Result |
 |---|---|
-| Text positions against pdf.js, all showcase variants | Every character matches |
+| Text positions against pdf.js: `showcase.pdf`, and its object-stream and broken-xref variants | Every character matches. The incremental variant was last compared before FEAT-008, when only form XObject text was missing. |
 | Text positions against pdf.js, page 1 of 12 macOS system PDFs | 11 match fully. The Hindi licence differs on 6 of 2,891 characters. |
 | Parser on 400 macOS system PDFs | No crashes. 5 are gzip files, and are reported as not being PDFs. |
 | Parser on 2,800 randomly damaged files | No crashes or hangs |
