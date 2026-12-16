@@ -4,11 +4,13 @@ import type { Quad } from './geometry.ts'
 /** How sure we are about an item's bytes and box. */
 export type Confidence = 'exact' | 'approximate' | 'operator-only'
 
+/** `code` and `codeBytes` are missing when an operator couldn't be split into glyphs. */
 export type GlyphInfo = {
   text: string | null
   /** The character code, and how many bytes it takes. */
-  code: number
-  codeBytes: number
+  code?: number
+  codeBytes?: number
+  cid?: number
   name: string | null
   font: string
   /** Baseline positions before and after the glyph, in page space. */

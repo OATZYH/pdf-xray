@@ -1,4 +1,5 @@
 // All Thai UI text lives here. PDF terms stay in English.
+import type { Confidence } from '../pdf/content/item.ts'
 import type { Problem } from '../pdf/structure/document.ts'
 import type { TraceStep } from '../pdf/trace/trace.ts'
 
@@ -39,8 +40,18 @@ export const strings = {
   qpdfHelp: 'วางผลลัพธ์จากคำสั่งนี้:',
   qpdfResult: (different: number, total: number) => `ต่างกัน ${different} จาก ${total} object`,
   close: 'ปิด',
+  noUnicode: 'ไม่มีค่า Unicode',
+  unsupportedCMap: 'แยกเป็นราย glyph ไม่ได้ เพราะ CMap นี้ยังไม่รองรับ',
   noContent: 'หน้านี้ไม่มี content stream',
   fileSize: (size: number) => `${size.toLocaleString('th-TH')} ไบต์`,
+}
+
+export function confidenceLabel(confidence: Confidence): string {
+  switch (confidence) {
+    case 'exact': return 'ตำแหน่งแม่นยำ'
+    case 'approximate': return 'กรอบโดยประมาณ'
+    case 'operator-only': return 'ระบุได้ถึงระดับ operator'
+  }
 }
 
 /** A step of the breadcrumb. These are PDF terms, so they stay in English. */

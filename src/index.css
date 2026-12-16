@@ -54,14 +54,34 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
+  height: 64px;
   padding: 6px 12px;
+  overflow: auto;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
-.breadcrumb {
+.path {
   flex: 1;
+}
+
+.details {
+  font-size: 0.85rem;
+}
+
+.confidence {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #d8f3dc;
+}
+
+.confidence.approximate,
+.confidence.operator-only {
+  background: #fff4d6;
+}
+
+.breadcrumb {
   color: var(--muted);
   font-size: 0.85rem;
 }

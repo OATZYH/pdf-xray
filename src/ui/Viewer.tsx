@@ -7,6 +7,7 @@ import type { PdfRenderer } from '../render/pdf-page.ts'
 import { Breadcrumb } from './Breadcrumb.tsx'
 import { ByteList, type ByteSection } from './ByteList.tsx'
 import type { Inspector } from './inspector.ts'
+import { ItemDetails } from './ItemDetails.tsx'
 import { PagePane } from './PagePane.tsx'
 import { Pane } from './Pane.tsx'
 import { QpdfDialog } from './QpdfDialog.tsx'
@@ -145,7 +146,12 @@ export function Viewer({ file }: { file: OpenFile }) {
         <button type="button" onClick={toggleTree} title={strings.toggleTree} aria-label={strings.toggleTree} aria-expanded={treeOpen}>
           ☰
         </button>
-        <Breadcrumb selection={selection} isPinned={pinned !== null} />
+        <div className="path">
+          <Breadcrumb selection={selection} isPinned={pinned !== null} />
+          {selection?.items.length === 1 && page?.items[selection.items[0]] && (
+            <ItemDetails item={page.items[selection.items[0]]} />
+          )}
+        </div>
       </div>
       {error && <p role="alert">{strings.inspectFailed}</p>}
       {problems.length > 0 && (

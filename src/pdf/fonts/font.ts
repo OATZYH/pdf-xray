@@ -1,5 +1,7 @@
 import type { PdfDict } from '../syntax/objects.ts'
 import type { PdfStructure } from '../structure/document.ts'
+import { parseToUnicode } from './cmap.ts'
+import { loadCompositeFont } from './composite.ts'
 import { builtInEncoding, namedEncoding, standardFont, unicodeForGlyphName } from './standard.ts'
 
 /** One character code found in a string. Sizes are in text space, where 1 is the font size. */
@@ -8,10 +10,15 @@ export type CharCode = {
   /** Which bytes of the decoded string hold the code: `[start, end)`. */
   start: number
   end: number
-  /** How far the glyph moves the text position. */
+  width: number
+  /** How far the glyph moves the text position: across, or down in vertical writing. */
   advance: number
+  /** Where the glyph's own origin is, relative to the text position. Vertical writing only. */
+  offset?: [number, number]
   text: string | null
   name: string | null
+  /** The glyph id, for a composite font. */
+  cid?: number
 }
 
 export type Font = {
@@ -20,6 +27,9 @@ export type Font = {
   /** Height of every glyph box, above and below the baseline. */
   ascent: number
   descent: number
+  /** False when the font's CMap isn't supported, so strings can't be split into glyphs (ADR-007). */
+  isSplit: boolean
+  isVertical: boolean
   /** False when a width or height had to be guessed. */
   isExact: boolean
 }
@@ -29,7 +39,17 @@ const GUESSED_ASCENT = 0.75
 const GUESSED_DESCENT = -0.25
 
 export function loadFont(doc: PdfStructure, dict: PdfDict): Font {
-  return loadSimpleFont(doc, dict)
+  switch (doc.name(dict, 'Subtype')) {
+    case 'Type0': return loadCompositeFont(doc, dict)
+    case 'Type3': return loadType3Font(doc, dict)
+    default: return loadSimpleFont(doc, dict)
+  }
+}
+
+export function readToUnicode(doc: PdfStructure, dict: PdfDict): Map<number, string> {
+  const ref = dict.entries.get('ToUnicode')?.value
+  const source = ref?.type === 'ref' ? doc.decode(ref.num)?.source : null
+  return source ? parseToUnicode(source) : new Map()
 }
 
 /** Type 1 and TrueType fonts: every byte is one character code. */
@@ -40,6 +60,7 @@ function loadSimpleFont(doc: PdfStructure, dict: PdfDict): Font {
   const widths = doc.numbers(dict, 'Widths')
   const firstChar = doc.number(dict, 'FirstChar') ?? 0
   const missingWidth = descriptor && doc.number(descriptor, 'MissingWidth')
+  const toUnicode = readToUnicode(doc, dict)
   const names = glyphNames(doc, dict, standard ? builtInEncoding(standard) : null)
 
   let isExact = true
@@ -49,8 +70,8 @@ function loadSimpleFont(doc: PdfStructure, dict: PdfDict): Font {
     if (width == null && !widths && !standard) isExact = false
     return {
       code,
-      advance: width == null ? (widths || standard ? 0 : GUESSED_WIDTH) : width / 1000,
-      text: glyph ? unicodeForGlyphName(glyph) : null,
+      width: width == null ? (widths || standard ? 0 : GUESSED_WIDTH) : width / 1000,
+      text: toUnicode.get(code) ?? (glyph ? unicodeForGlyphName(glyph) : null),
       name: glyph,
     }
   })
@@ -59,8 +80,46 @@ function loadSimpleFont(doc: PdfStructure, dict: PdfDict): Font {
     name,
     ascent: height.ascent,
     descent: height.descent,
+    isSplit: true,
+    isVertical: false,
     isExact: isExact && height.isExact,
-    decode: (bytes) => Array.from(bytes, (byte, i) => ({ ...codes[byte], start: i, end: i + 1 })),
+    decode: (bytes) => oneBytePerGlyph(bytes, codes),
+  }
+}
+
+type SimpleGlyph = Pick<CharCode, 'code' | 'width' | 'text' | 'name'>
+
+function oneBytePerGlyph(bytes: Uint8Array, codes: SimpleGlyph[]): CharCode[] {
+  return Array.from(bytes, (byte, i) => ({ ...codes[byte], advance: codes[byte].width, start: i, end: i + 1 }))
+}
+
+/** Type 3 fonts draw each glyph with a content stream, and set their own scale in `/FontMatrix`. */
+function loadType3Font(doc: PdfStructure, dict: PdfDict): Font {
+  const [scaleX, , , scaleY] = doc.numbers(dict, 'FontMatrix') ?? [0.001, 0, 0, 0.001, 0, 0]
+  const widths = doc.numbers(dict, 'Widths') ?? []
+  const firstChar = doc.number(dict, 'FirstChar') ?? 0
+  const names = glyphNames(doc, dict, new Array<null>(256).fill(null))
+  const toUnicode = readToUnicode(doc, dict)
+  const codes = Array.from({ length: 256 }, (_, code) => {
+    const name = names[code]
+    return {
+      code,
+      width: (widths[code - firstChar] ?? 0) * scaleX,
+      text: toUnicode.get(code) ?? (name ? unicodeForGlyphName(name) : null),
+      name,
+    }
+  })
+  // An all-zero box means the producer didn't say.
+  const bbox = doc.numbers(dict, 'FontBBox')
+  const isExact = bbox?.length === 4 && bbox[3] > bbox[1]
+  return {
+    name: doc.name(dict, 'Name') ?? 'Type 3',
+    ascent: isExact ? bbox[3] * scaleY : GUESSED_ASCENT,
+    descent: isExact ? bbox[1] * scaleY : GUESSED_DESCENT,
+    isSplit: true,
+    isVertical: false,
+    isExact,
+    decode: (bytes) => oneBytePerGlyph(bytes, codes),
   }
 }
 
@@ -83,7 +142,7 @@ function glyphNames(doc: PdfStructure, dict: PdfDict, builtIn: (string | null)[]
 }
 
 /** Ascent and descent from the descriptor, then its bounding box, then Adobe's metrics. */
-function glyphHeight(doc: PdfStructure, descriptor: PdfDict | null, standard: ReturnType<typeof standardFont>) {
+export function glyphHeight(doc: PdfStructure, descriptor: PdfDict | null, standard: ReturnType<typeof standardFont>) {
   const ascent = descriptor && doc.number(descriptor, 'Ascent')
   const descent = descriptor && doc.number(descriptor, 'Descent')
   // Some producers write 0 for both, and some give the descent as a positive number.

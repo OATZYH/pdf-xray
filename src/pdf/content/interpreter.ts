@@ -42,6 +42,7 @@ class Interpreter {
   #stack: State[] = []
   #textMatrix: Matrix = IDENTITY
   #lineMatrix: Matrix = IDENTITY
+  #isPositionGuessed = false
 
   constructor(doc: PdfStructure) {
     this.#doc = doc
@@ -69,6 +70,7 @@ class Interpreter {
 
       case 'BT':
         this.#textMatrix = this.#lineMatrix = IDENTITY
+        this.#isPositionGuessed = false
         break
       case 'Tc': state.charSpacing = n[0] ?? 0; break
       case 'Tw': state.wordSpacing = n[0] ?? 0; break
@@ -90,6 +92,7 @@ class Interpreter {
         break
       case 'Tm':
         if (n.length === 6) this.#textMatrix = this.#lineMatrix = n as Matrix
+        this.#isPositionGuessed = false
         break
       case 'T*':
         this.#moveLine(0, -state.leading)
@@ -116,6 +119,7 @@ class Interpreter {
 
   #moveLine(x: number, y: number) {
     this.#textMatrix = this.#lineMatrix = multiply([1, 0, 0, 1, x, y], this.#lineMatrix)
+    this.#isPositionGuessed = false
   }
 
   #loadFont(name: string, resources: PdfDict | null): LoadedFont | null {
@@ -130,16 +134,20 @@ class Interpreter {
 
   /** Shows strings, and applies the position adjustments found between them in a `TJ` array. */
   #show(values: PdfValue[], statement: Statement) {
+    if (this.#state.font?.font.isSplit === false) return this.#showUnsplit(values, statement)
     for (const value of values) {
       if (value.type === 'string') this.#showString(value, statement)
       else if (value.type === 'number') {
-        this.#advance((-value.value / 1000) * this.#state.fontSize * this.#state.scale)
+        const { fontSize, scale, font } = this.#state
+        const distance = (-value.value / 1000) * fontSize
+        if (font?.font.isVertical) this.#advance(0, distance)
+        else this.#advance(distance * scale, 0)
       }
     }
   }
 
-  #advance(x: number) {
-    this.#textMatrix = multiply([1, 0, 0, 1, x, 0], this.#textMatrix)
+  #advance(x: number, y: number) {
+    this.#textMatrix = multiply([1, 0, 0, 1, x, y], this.#textMatrix)
   }
 
   #showString(string: PdfString, statement: Statement) {
@@ -148,11 +156,8 @@ class Interpreter {
     const { font, obj } = state.font
 
     for (const char of font.decode(string.value.bytes)) {
-      // Font size, scaling and rise, then the text matrix, then the page's matrix.
-      const toPage = multiply(
-        multiply([state.fontSize * state.scale, 0, 0, state.fontSize, 0, state.rise], this.#textMatrix),
-        state.ctm,
-      )
+      const toPage = this.#glyphToPage()
+      const [left, bottom] = char.offset ?? [0, 0]
       const bytes: Span = {
         source: string.span.source,
         start: string.value.starts[char.start],
@@ -162,25 +167,58 @@ class Interpreter {
         id: this.items.length,
         kind: 'glyph',
         op: statement.op,
-        quad: rectangle(toPage, 0, font.descent, char.advance, font.ascent),
+        quad: rectangle(toPage, left, bottom + font.descent, left + char.width, bottom + font.ascent),
         spans: [bytes, statement.opSpan],
         statement: statement.spans,
-        confidence: font.isExact ? 'exact' : 'approximate',
+        confidence: font.isExact && !this.#isPositionGuessed ? 'exact' : 'approximate',
         obj,
         glyph: {
           text: char.text,
           code: char.code,
           codeBytes: char.end - char.start,
+          cid: char.cid,
           name: char.name,
           font: font.name,
           origin: apply(toPage, 0, 0),
-          end: apply(toPage, char.advance, 0),
+          end: font.isVertical ? apply(toPage, 0, char.advance) : apply(toPage, char.advance, 0),
         },
       })
       // Word spacing applies to the one-byte code 32 only.
       const isSpace = char.code === 32 && char.end - char.start === 1
       const spacing = state.charSpacing + (isSpace ? state.wordSpacing : 0)
-      this.#advance((char.advance * state.fontSize + spacing) * state.scale)
+      if (font.isVertical) this.#advance(0, char.advance * state.fontSize + spacing)
+      else this.#advance((char.advance * state.fontSize + spacing) * state.scale, 0)
     }
+  }
+
+  /** Font size, scaling and rise, then the text matrix, then the page's matrix. */
+  #glyphToPage(): Matrix {
+    const { fontSize, scale, rise, ctm } = this.#state
+    return multiply(multiply([fontSize * scale, 0, 0, fontSize, 0, rise], this.#textMatrix), ctm)
+  }
+
+  /**
+   * One item for the whole operator, because the font's CMap isn't supported (ADR-007).
+   * Its width is a guess, so what follows is approximate until the position is set again.
+   */
+  #showUnsplit(values: PdfValue[], statement: Statement) {
+    const { font, obj } = this.#state.font!
+    const strings = values.filter((value) => value.type === 'string')
+    // These CMaps are nearly all for CJK text: two bytes and one em per glyph.
+    const width = strings.reduce((total, string) => total + string.value.bytes.length, 0) / 2
+    const toPage = this.#glyphToPage()
+    this.items.push({
+      id: this.items.length,
+      kind: 'glyph',
+      op: statement.op,
+      quad: rectangle(toPage, 0, font.descent, width, font.ascent),
+      spans: statement.spans,
+      statement: statement.spans,
+      confidence: 'operator-only',
+      obj,
+      glyph: { text: null, name: null, font: font.name, origin: apply(toPage, 0, 0), end: apply(toPage, width, 0) },
+    })
+    this.#advance(width * this.#state.fontSize * this.#state.scale, 0)
+    this.#isPositionGuessed = true
   }
 }

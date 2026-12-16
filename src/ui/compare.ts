@@ -25,28 +25,35 @@ export function compareText(items: Item[], runs: TextRun[]): Comparison {
     return text || glyph.text === null ? [{ id, text, origin: glyph.origin, end: glyph.end }] : []
   })
   const unclaimed = new Set(glyphs)
+  const groups = runs
+    .map((run) => ({ run, expected: normalise(run.text), glyphs: [] as Glyph[], length: 0 }))
+    .filter((group) => group.expected)
+  const claim = (across: (run: TextRun) => number) => {
+    for (const group of groups) {
+      for (const glyph of unclaimed) {
+        if (group.length >= group.expected.length) break
+        if (!isOnBaseline(group.run, glyph.origin, across(group.run))) continue
+        group.glyphs.push(glyph)
+        group.length += Math.max(1, glyph.text.length)
+        unclaimed.delete(glyph)
+      }
+    }
+  }
+  claim(() => TOLERANCE)
+  // Glyphs raised or lowered a little, such as Thai marks, belong to the line they sit on.
+  claim((run) => run.height * 0.6)
+
   const mismatched = new Set<number>()
   let missing = 0
-
-  for (const run of runs) {
-    const expected = normalise(run.text)
-    if (!expected) continue
-    const claimed: Glyph[] = []
-    let length = 0
-    for (const glyph of unclaimed) {
-      if (length >= expected.length) break
-      if (!isOnBaseline(run, glyph.origin)) continue
-      claimed.push(glyph)
-      unclaimed.delete(glyph)
-      length += Math.max(1, glyph.text.length)
-    }
+  for (const { run, expected, glyphs: claimed } of groups) {
     if (claimed.length === 0) {
       missing += expected.length
       continue
     }
+    claimed.sort((a, b) => a.id - b.id)
     const isSame =
       claimed.map((glyph) => glyph.text).join('') === expected &&
-      claimed.every((glyph) => isOnBaseline(run, glyph.end)) &&
+      claimed.every((glyph) => isOnBaseline(run, glyph.end, run.height)) &&
       (startsWithSpace(run.text) || distance(claimed[0].origin, run.origin) <= TOLERANCE)
     if (!isSame) for (const glyph of claimed) mismatched.add(glyph.id)
   }
@@ -67,12 +74,12 @@ function distance([x0, y0]: [number, number], [x1, y1]: [number, number]): numbe
   return Math.hypot(x1 - x0, y1 - y0)
 }
 
-function isOnBaseline({ origin, end }: TextRun, [x, y]: [number, number]): boolean {
+function isOnBaseline({ origin, end }: TextRun, [x, y]: [number, number], maxAcross: number): boolean {
   const length = distance(origin, end)
-  if (length === 0) return distance(origin, [x, y]) <= TOLERANCE
+  if (length === 0) return distance(origin, [x, y]) <= maxAcross
   const dx = (end[0] - origin[0]) / length
   const dy = (end[1] - origin[1]) / length
   const along = (x - origin[0]) * dx + (y - origin[1]) * dy
   const across = (y - origin[1]) * dx - (x - origin[0]) * dy
-  return along >= -TOLERANCE && along <= length + TOLERANCE && Math.abs(across) <= TOLERANCE
+  return along >= -TOLERANCE && along <= length + TOLERANCE && Math.abs(across) <= maxAcross
 }
