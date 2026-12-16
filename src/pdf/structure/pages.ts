@@ -19,10 +19,7 @@ const LETTER: Box = [0, 0, 612, 792]
 /** Walks the page tree and returns every page in order. */
 export function readPages(doc: PdfStructure): Page[] {
   const root = doc.trailer?.entries.get('Root')?.value
-  if (root?.type !== 'ref') return []
   const catalog = doc.resolve(root)
-  if (catalog?.type !== 'dict') return []
-
   const pages: Page[] = []
   const seen = new Set<number>()
 
@@ -52,7 +49,7 @@ export function readPages(doc: PdfStructure): Page[] {
     const mediaBox = box('MediaBox') ?? LETTER
     pages.push({
       num,
-      ancestors: [...parents.map((parent) => parent.num), (root as { num: number }).num],
+      ancestors: [...parents.map((parent) => parent.num), ...(root?.type === 'ref' ? [root.num] : [])],
       dict,
       resources: inherited.map((owner) => doc.dict(owner, 'Resources')).find((found) => found !== null) ?? null,
       cropBox: intersect(box('CropBox') ?? mediaBox, mediaBox) ?? mediaBox,
@@ -60,8 +57,16 @@ export function readPages(doc: PdfStructure): Page[] {
     })
   }
 
-  const pagesRef = catalog.entries.get('Pages')?.value
+  const pagesRef = catalog?.type === 'dict' ? catalog.entries.get('Pages')?.value : null
   if (pagesRef?.type === 'ref') visit(pagesRef.num, [])
+
+  // A file cut short can lose its catalog. Its pages can still be read, in object order.
+  if (pages.length === 0 && doc.declaredSections.length + doc.problems.length > 0) {
+    for (const { num } of doc.entries()) {
+      const value = doc.object(num)?.value
+      if (value?.type === 'dict' && doc.name(value, 'Type') === 'Page') visit(num, [])
+    }
+  }
   return pages
 }
 

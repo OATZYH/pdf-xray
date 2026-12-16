@@ -1,12 +1,15 @@
 import { type Interpreted, interpretPage } from './content/interpreter.ts'
 import { PdfStructure } from './structure/document.ts'
 import { readPages, type Page } from './structure/pages.ts'
+import { FileTree, type TreeNode } from './structure/tree.ts'
 import type { SourceId } from './syntax/span.ts'
 import { type Located, traceItem, traceOffset, type TraceStep } from './trace/trace.ts'
 
 export type PdfDocument = {
   structure: PdfStructure
   pages: Page[]
+  /** One level of the object tree: the children of a node, or the top level for null. */
+  treeChildren(id: number | null): TreeNode[]
   /** Interprets a page. Recent pages are kept. */
   page(index: number): Interpreted
   /** The chain from an item on a page down to the file. */
@@ -25,6 +28,7 @@ export function parse(bytes: Uint8Array): PdfDocument {
   const structure = new PdfStructure(bytes)
   // Strings and streams in an encrypted file can't be read, so don't pretend otherwise.
   const pages = structure.isEncrypted ? [] : readPages(structure)
+  const tree = new FileTree(structure, pages)
   const cache = new Map<number, Interpreted>()
 
   function page(index: number): Interpreted {
@@ -40,6 +44,7 @@ export function parse(bytes: Uint8Array): PdfDocument {
   return {
     structure,
     pages,
+    treeChildren: (id) => tree.children(id),
     page,
     trace: (index, itemId) => traceItem(structure, pages[index], page(index).items[itemId]),
     traceAt: (index, source, offset) => traceOffset(structure, pages[index] ?? null, page(index).items, source, offset),

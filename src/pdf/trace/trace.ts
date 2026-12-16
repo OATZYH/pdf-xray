@@ -9,7 +9,7 @@ import { valueAt } from './value-at.ts'
 export type TraceStep = {
   kind:
     | 'glyph' | 'path' | 'image' | 'shading' | 'annotation' | 'operator' | 'form' | 'value' | 'object' | 'stream' | 'font' | 'page' | 'pages' | 'catalog'
-    | 'object-stream' | 'xref-row' | 'byte' | 'trailer' | 'startxref' | 'header'
+    | 'object-stream' | 'xref' | 'xref-row' | 'rebuilt' | 'byte' | 'trailer' | 'startxref' | 'header'
   /** An object number, or a byte offset for `operator`, `byte` and `startxref`. */
   num?: number
   text?: string
@@ -93,7 +93,10 @@ export function traceOffset(
   if (row) return row
 
   const object = doc.objectAt(offset)
-  if (!object) return null
+  if (!object) {
+    const section = [...doc.sections, ...doc.declaredSections].find(({ span }) => contains(span, key, offset))
+    return section ? { steps: [{ kind: 'xref', spans: [section.span], isStrong: true }, ...ends], items: [] } : null
+  }
   if (object.value.type === 'stream') {
     const { data } = object.value
     const decoded = doc.decodeObject(object)
@@ -107,7 +110,8 @@ export function traceOffset(
     steps: value
       ? [{ kind: 'value', text: value.key ?? undefined, spans: [value.span], isStrong: true }, first, ...rest]
       : [{ ...first, isStrong: true }, ...rest], // on `5 0 obj` or `endobj`, so it's the whole object
-    items: itemsFrom(items, object.num),
+    // An older version of an object doesn't draw anything any more.
+    items: doc.object(object.num) === object ? itemsFrom(items, object.num) : [],
   }
 }
 
@@ -201,7 +205,8 @@ function traceObject(doc: PdfStructure, page: Page | null, object: IndirectObjec
   const path = fromPage
     ? [...fromPage.flatMap((num) => objectStep(doc, num)), ...pagePath(doc, page).slice(1)]
     : (findPath(doc, null, object.num) ?? [object.num]).flatMap((num) => objectStep(doc, num))
-  return [...path, ...location(doc, object.num), ...fileEnds(doc)]
+  // The path uses current objects, but this one may be an older version.
+  return [describe(doc, object), ...path.slice(1), ...location(doc, object.num, object.revision), ...fileEnds(doc)]
 }
 
 /** An unfiltered stream's decoded bytes are the file's bytes, so the exact bytes can be shown there too. */
@@ -236,10 +241,11 @@ function pagePath(doc: PdfStructure, page: Page | null): TraceStep[] {
 }
 
 /** The xref row that says where an object is, and the byte it points to. */
-function location(doc: PdfStructure, num: number): TraceStep[] {
-  const entry = doc.entry(num)
+function location(doc: PdfStructure, num: number, revision = Infinity): TraceStep[] {
+  const entry = doc.entry(num, revision)
   if (!entry || entry.type === 'free') return []
-  const row: TraceStep = { kind: 'xref-row', num, spans: entry.row ? [entry.row] : [] }
+  // A rebuilt entry has no row when the file's own one was wrong.
+  const row: TraceStep = { kind: entry.row ? 'xref-row' : 'rebuilt', num, spans: entry.row ? [entry.row] : [] }
   if (entry.type === 'offset') return [row, { kind: 'byte', num: entry.offset, spans: [] }]
 
   const stream = doc.object(entry.stream)

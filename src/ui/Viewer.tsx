@@ -8,6 +8,7 @@ import { Breadcrumb } from './Breadcrumb.tsx'
 import { ByteList, type ByteSection } from './ByteList.tsx'
 import type { Inspector } from './inspector.ts'
 import { ItemDetails } from './ItemDetails.tsx'
+import { ObjectTree } from './ObjectTree.tsx'
 import { PagePane } from './PagePane.tsx'
 import { Pane } from './Pane.tsx'
 import { QpdfDialog } from './QpdfDialog.tsx'
@@ -137,7 +138,7 @@ export function Viewer({ file }: { file: OpenFile }) {
   const problems = page?.problems ?? info.problems
 
   function toggleTree() {
-    if (tree.current?.isCollapsed()) tree.current.expand()
+    if (tree.current?.isCollapsed()) tree.current.resize('24%')
     else tree.current?.collapse()
   }
 
@@ -171,12 +172,15 @@ export function Viewer({ file }: { file: OpenFile }) {
           minSize="12%"
           onResize={(size) => setTreeOpen(size.inPixels > 0)}
         >
-          {/* STUB: FEAT-011 adds the object tree. */}
           {treeOpen && (
-            <Pane title={strings.objectTree}>
-              <p className="note">
-                {strings.notReady} (<Term>xref</Term>, <Term>trailer</Term>)
-              </p>
+            <Pane title={strings.objectTree} actions={<Term>{strings.glossary}</Term>}>
+              <ObjectTree
+                inspector={inspector}
+                highlights={highlights}
+                onHover={(span) => hoverByte(span.source, span.start)}
+                onLeave={leave}
+                onPin={() => setPinned(hover)}
+              />
             </Pane>
           )}
         </Panel>

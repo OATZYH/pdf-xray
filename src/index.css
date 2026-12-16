@@ -417,3 +417,59 @@ td {
 .stack button {
   white-space: nowrap;
 }
+
+.tree,
+.tree ul {
+  padding: 0;
+  list-style: none;
+}
+
+.tree {
+  padding: 6px;
+  font-size: 0.8rem;
+}
+
+.tree ul {
+  margin-left: 16px;
+}
+
+.tree-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.tree-row button {
+  border: 0;
+  padding: 1px 4px;
+  font: inherit;
+  text-align: left;
+}
+
+.tree-row .toggle {
+  width: 20px;
+}
+
+.tree-detail {
+  color: var(--muted);
+}
+
+.tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #e5e7eb;
+}
+
+.tag.added {
+  background: #d8f3dc;
+}
+
+.tag.redefined,
+.tag.reconstructed {
+  background: #fff4d6;
+}
+
+.tag.wrong {
+  background: #fde2e0;
+}

@@ -3,8 +3,9 @@ import { indexOf, isWhitespace, Lexer } from '../syntax/lexer.ts'
 import { parseValue, type PdfDict, type PdfStream, type PdfValue } from '../syntax/objects.ts'
 import { contains, type DecodedId, type Source, sourceKey, type Span } from '../syntax/span.ts'
 import { readHeader, type Header } from './header.ts'
+import { scanObjects, scanTrailer } from './rebuild.ts'
 import { isXrefStream, readXrefStreamRows, xrefStreamRanges } from './xref-stream.ts'
-import { readStartXref, readXrefTable, type XrefEntry, type XrefSection } from './xref.ts'
+import { findLastXrefTable, readStartXref, readXrefTable, type XrefEntry, type XrefSection } from './xref.ts'
 
 export type IndirectObject = {
   num: number
@@ -28,7 +29,7 @@ export type DecodedStream = {
 
 /** Something wrong with the file that the user should know about. */
 export type Problem = {
-  code: 'no-xref' | 'stream-length' | 'stream-damaged' | 'stream-too-large'
+  code: 'no-xref' | 'bad-startxref' | 'wrong-row' | 'reconstructed' | 'stream-length' | 'stream-damaged' | 'stream-too-large'
   num?: number
 }
 
@@ -40,6 +41,8 @@ export class PdfStructure {
   readonly startXref: { offset: number; span: Span } | null
   /** Newest first. */
   readonly sections: XrefSection[] = []
+  /** The file's own xref, kept for display when it was wrong and had to be rebuilt. */
+  readonly declaredSections: XrefSection[] = []
   readonly isLinearized: boolean
 
   #entries = new Map<number, XrefEntry>()
@@ -55,9 +58,9 @@ export class PdfStructure {
     this.isLinearized = this.#hasLinearizationDict()
 
     if (this.startXref) this.#readSections(this.startXref.offset)
-    if (this.sections.length === 0) this.problems.push({ code: 'no-xref' })
     this.#numberRevisions()
     this.#indexEntries()
+    if (!this.#isXrefUsable()) this.#rebuild()
   }
 
   get trailer(): PdfDict | null {
@@ -87,7 +90,7 @@ export class PdfStructure {
 
   /** The xref row at a position in the file or in a decoded xref stream. */
   entryAtRow(key: string, offset: number): XrefEntry | null {
-    for (const { span, object, entries } of this.sections) {
+    for (const { span, object, entries } of [...this.sections, ...this.declaredSections]) {
       // Checked first because a large file has hundreds of thousands of rows.
       const source = object && this.decodeObject(object)?.source.id
       const mayContain = source ? sourceKey(source) === key : contains(span, key, offset)
@@ -332,7 +335,8 @@ export class PdfStructure {
       seen.add(offset)
       const section: XrefSection | null = readXrefTable(this.file, offset) ?? this.#readXrefStream(offset)
       if (!section) {
-        this.problems.push({ code: 'no-xref' })
+        if (this.sections.length === 0) this.problems.push({ code: 'bad-startxref' })
+        else this.problems.push({ code: 'no-xref' })
         return
       }
       this.sections.push(section)
@@ -394,6 +398,105 @@ export class PdfStructure {
         if (!this.#entries.has(num)) this.#entries.set(num, entry)
       }
     }
+  }
+
+  // ── Rebuilding a broken xref ─────────────────────────────────────────────
+
+  /** Checks that the catalog can be read and that every row points at the object it names. */
+  #isXrefUsable(): boolean {
+    const root = this.trailer?.entries.get('Root')?.value
+    if (root?.type !== 'ref' || this.resolve(root)?.type !== 'dict') return false
+    let isUsable = true
+    for (const entry of this.#entries.values()) {
+      if (entry.type !== 'offset' || this.#isObjectAt(entry)) continue
+      // Some writers mark unused objects with offset 0 instead of `f`.
+      if (entry.offset === 0) continue
+      this.problems.push({ code: 'wrong-row', num: entry.num })
+      isUsable = false
+    }
+    return isUsable
+  }
+
+  #isObjectAt({ num, offset }: XrefEntry & { type: 'offset' }): boolean {
+    const lexer = new Lexer(this.file, offset, offset + 64)
+    const first = lexer.next()
+    const gen = lexer.next()
+    const keyword = lexer.next()
+    return (
+      first.kind === 'number' && first.value === num && gen.kind === 'number' &&
+      keyword.kind === 'keyword' && keyword.value.startsWith('obj')
+    )
+  }
+
+  /** Finds every object by scanning the file, and replaces the xref with what was found. */
+  #rebuild() {
+    const found = scanObjects(this.file)
+    if (found.size === 0) {
+      this.problems.push({ code: 'no-xref' })
+      return
+    }
+    const declared = this.sections.splice(0)
+    if (declared.length === 0) {
+      const table = findLastXrefTable(this.file)
+      if (table) {
+        declared.push(table)
+        for (const entry of table.entries.values()) {
+          if (entry.type === 'offset' && !this.#isObjectAt(entry)) this.problems.push({ code: 'wrong-row', num: entry.num })
+        }
+      }
+    }
+    this.declaredSections.push(...declared)
+
+    // Rows that were right are still part of the chain from an object to the file.
+    for (const { entries } of declared.toReversed()) {
+      for (const [num, entry] of entries) {
+        const actual = found.get(num)
+        if (actual?.type === 'offset' && entry.type === 'offset' && entry.offset === actual.offset) actual.row = entry.row
+      }
+    }
+
+    this.#entries.clear()
+    this.#objects.clear()
+    for (const [num, entry] of found) this.#entries.set(num, entry)
+    this.#addCompressedObjects(found)
+    const trailer = scanTrailer(this.file) ?? declared.find(({ trailer }) => trailer.entries.has('Root'))?.trailer ?? this.#findTrailer()
+    const span: Span = { source: this.file.id, start: 0, end: 0 }
+    this.sections.push({
+      kind: 'reconstructed',
+      revision: 1,
+      span,
+      entries: this.#entries,
+      trailer: trailer ?? { type: 'dict', entries: new Map(), span },
+    })
+    this.problems.push({ code: 'reconstructed' })
+  }
+
+  /** Adds the contents of object streams, unless a newer version stands on its own. */
+  #addCompressedObjects(found: Map<number, XrefEntry>) {
+    if (indexOf(this.file.bytes, '/ObjStm') < 0) return
+    for (const { num: stream } of found.values()) {
+      const object = this.object(stream)
+      if (object?.value.type !== 'stream' || this.name(object.value.dict, 'Type') !== 'ObjStm') continue
+      this.objectStreamIndex(object).forEach(({ num }, index) => {
+        if (!found.has(num)) this.#entries.set(num, { type: 'compressed', num, gen: 0, stream, index, row: null })
+      })
+    }
+  }
+
+  /** Without a trailer, uses an xref stream's dictionary, or makes one that points at the catalog. */
+  #findTrailer(): PdfDict | null {
+    let catalog: IndirectObject | null = null
+    for (const num of this.#entries.keys()) {
+      const object = this.object(num)
+      if (object?.value.type === 'stream' && isXrefStream(object.value.dict) && object.value.dict.entries.has('Root')) {
+        return object.value.dict
+      }
+      if (object?.value.type === 'dict' && this.name(object.value, 'Type') === 'Catalog') catalog = object
+    }
+    if (!catalog) return null
+    const { span } = catalog
+    const root: PdfValue = { type: 'ref', num: catalog.num, gen: catalog.gen, span }
+    return { type: 'dict', entries: new Map([['Root', { key: { type: 'name', value: 'Root', span }, value: root }]]), span }
   }
 
   /** A linearized file says so in its first object. */

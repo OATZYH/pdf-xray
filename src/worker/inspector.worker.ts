@@ -45,6 +45,7 @@ const api: InspectorApi = {
       const text = entry.type === 'offset' ? String(entry.offset) : `ObjStm ${entry.stream} [${entry.index}]`
       return [{ num: entry.num, gen: entry.gen, text }]
     }),
+  treeChildren: (id) => opened().treeChildren(id),
   trace: (page, item) => opened().trace(page, item),
   traceAt: (page, source, offset) => opened().traceAt(page, source, offset),
 }

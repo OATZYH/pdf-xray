@@ -1,6 +1,7 @@
 // All Thai UI text lives here. PDF terms stay in English.
 import type { Confidence, Invisible, Item } from '../pdf/content/item.ts'
 import type { Problem } from '../pdf/structure/document.ts'
+import type { TreeNode } from '../pdf/structure/tree.ts'
 import type { TraceStep } from '../pdf/trace/trace.ts'
 
 export const strings = {
@@ -10,7 +11,9 @@ export const strings = {
   page: 'หน้าที่แสดงผล',
   decodedStream: 'Content stream ที่ถอดรหัสแล้ว',
   rawBytes: 'ไบต์ดิบของไฟล์',
-  notReady: 'ส่วนนี้ยังไม่พร้อมใช้งาน',
+  expand: 'ขยาย',
+  collapse: 'ยุบ',
+  glossary: 'อภิธานศัพท์',
   breadcrumb: 'เส้นทางไปถึงไบต์',
   breadcrumbIdle: 'ชี้ที่ตัวอักษรบนหน้า หรือที่ข้อมูลทางขวา เพื่อดูเส้นทางไปถึงไบต์ในไฟล์ คลิกเพื่อปักหมุด',
   pinned: 'ปักหมุดอยู่ กด Esc เพื่อยกเลิก',
@@ -68,6 +71,18 @@ export function invisibleLabel(reason: Invisible): string {
   }
 }
 
+export function tagLabel(tag: NonNullable<TreeNode['tag']>): string {
+  switch (tag) {
+    case 'free': return 'ว่าง'
+    case 'added': return 'เพิ่มใหม่'
+    case 'redefined': return 'เขียนทับของเดิม'
+    case 'superseded': return 'ถูกเขียนทับแล้ว'
+    case 'wrong': return 'ชี้ผิดตำแหน่ง'
+    case 'linearized': return 'linearized'
+    case 'reconstructed': return 'reconstructed'
+  }
+}
+
 /** An item in the list of overlapping items. */
 export function itemLabel(item: Item): string {
   return item.kind === 'glyph' ? `glyph "${item.glyph.text ?? '?'}"` : `${item.kind} ${item.description}`
@@ -91,6 +106,8 @@ export function stepLabel({ kind, num, text }: TraceStep): string {
     case 'pages': return `Pages obj ${num}`
     case 'catalog': return `Catalog obj ${num}`
     case 'object-stream': return `ObjStm obj ${num} [${text}]`
+    case 'xref': return 'xref'
+    case 'rebuilt': return `obj ${num} (rebuilt)`
     case 'xref-row': return `xref row ${num}`
     case 'byte': return `byte ${num}`
     case 'trailer': return 'trailer'
@@ -101,7 +118,10 @@ export function stepLabel({ kind, num, text }: TraceStep): string {
 
 export function problemLabel({ code, num }: Problem): string {
   switch (code) {
-    case 'no-xref': return 'อ่าน xref จากตำแหน่งที่ startxref ระบุไม่ได้'
+    case 'no-xref': return 'อ่าน xref ไม่ได้ หรืออ่านได้ไม่ครบทุก revision'
+    case 'bad-startxref': return 'startxref ชี้ไปผิดตำแหน่ง'
+    case 'wrong-row': return `xref row ${num} ชี้ไปผิดตำแหน่ง`
+    case 'reconstructed': return 'สร้าง xref ใหม่โดยค้นหา “n g obj” ทั้งไฟล์ (reconstructed) pdf.js ซ่อมไฟล์ด้วยวิธีของตัวเอง ภาพที่เห็นจึงอาจไม่ตรงกับโครงสร้างนี้'
     case 'stream-length': return `obj ${num}: ค่า /Length ไม่ตรงกับข้อมูลจริง จึงหา endstream แทน`
     case 'stream-damaged': return `obj ${num}: ข้อมูล stream เสียหาย แสดงเท่าที่ถอดรหัสได้`
     case 'stream-too-large': return `obj ${num}: stream ถอดรหัสแล้วใหญ่เกินขีดจำกัด จึงแสดงเพียงบางส่วน`
