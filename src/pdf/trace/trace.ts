@@ -1,14 +1,16 @@
 import type { Item } from '../content/item.ts'
-import type { PdfStructure } from '../structure/document.ts'
+import type { IndirectObject, PdfStructure } from '../structure/document.ts'
 import type { Page } from '../structure/pages.ts'
-import type { Span } from '../syntax/span.ts'
+import { contains, type DecodedId, type SourceId, sourceKey, type Span } from '../syntax/span.ts'
+import { findPath } from './references.ts'
+import { valueAt } from './value-at.ts'
 
 /** One hop between an item on the page and the bytes of the file. */
 export type TraceStep = {
   kind:
-    | 'glyph' | 'operator' | 'stream' | 'font' | 'page' | 'pages' | 'catalog'
+    | 'glyph' | 'operator' | 'value' | 'object' | 'stream' | 'font' | 'page' | 'pages' | 'catalog'
     | 'xref-row' | 'byte' | 'trailer' | 'startxref' | 'header'
-  /** An object number, or a byte offset for `byte`. */
+  /** An object number, or a byte offset for `operator`, `byte` and `startxref`. */
   num?: number
   text?: string
   spans: Span[]
@@ -16,22 +18,119 @@ export type TraceStep = {
   isStrong?: boolean
 }
 
-/** Follows an item down through every layer of the file. */
-export function traceItem(doc: PdfStructure, page: Page, item: Item): TraceStep[] {
-  const steps: TraceStep[] = [
-    { kind: 'glyph', text: item.glyph.text ?? undefined, spans: [] },
-    { kind: 'operator', text: item.op, num: item.spans.at(-1)!.start, spans: item.spans, isStrong: true },
-    ...rawBytes(doc, item.spans),
-  ]
+/** What a byte belongs to, and the items on the current page that come from it. */
+export type Located = { steps: TraceStep[]; items: number[] }
 
-  const { source } = item.spans.at(-1)!
-  const stream = source.kind === 'decoded' ? source.obj : null
-  if (stream !== null) steps.push(...objectStep(doc, 'stream', stream))
-  if (item.obj !== null) steps.push(...objectStep(doc, 'font', item.obj))
-  steps.push(...pagePath(doc, page))
-  if (stream !== null) steps.push(...location(doc, stream))
-  steps.push(...fileEnds(doc))
-  return steps
+/** Follows an item down through every layer of the file. */
+export function traceItem(doc: PdfStructure, page: Page, item: Item, strong = item.spans): TraceStep[] {
+  const operator = item.spans.at(-1)!
+  const stream = operator.source.kind === 'decoded' ? operator.source.obj : null
+  return [
+    { kind: 'glyph', text: item.glyph.text ?? undefined, spans: [] },
+    { kind: 'operator', text: item.op, num: operator.start, spans: strong, isStrong: true },
+    ...rawBytes(doc, strong),
+    ...(stream === null ? [] : objectStep(doc, stream)),
+    ...(item.obj === null ? [] : objectStep(doc, item.obj)),
+    ...pagePath(doc, page),
+    ...(stream === null ? [] : location(doc, stream)),
+    ...fileEnds(doc),
+  ]
+}
+
+/** Finds what the byte at `offset` belongs to. */
+export function traceOffset(
+  doc: PdfStructure,
+  page: Page,
+  items: Item[],
+  source: SourceId,
+  offset: number,
+): Located | null {
+  if (source.kind === 'decoded') return traceDecoded(doc, page, items, source, offset)
+
+  const key = sourceKey(source)
+  const { header, startXref, trailer } = doc
+  const ends = fileEnds(doc)
+  const only = (kind: TraceStep['kind']): Located => ({
+    steps: ends.filter((step) => step.kind === kind).map((step) => ({ ...step, isStrong: true })),
+    items: [],
+  })
+  if (header && contains(header.span, key, offset)) return only('header')
+  if (startXref && contains(startXref.span, key, offset)) return only('startxref')
+  if (trailer && contains(trailer.span, key, offset)) return only('trailer')
+
+  const row = doc.entryAtRow(offset)
+  if (row) {
+    const step: TraceStep = { kind: 'xref-row', num: row.num, spans: [row.row!], isStrong: true }
+    const object = doc.object(row.num)
+    if (!object) return { steps: [step], items: [] }
+    const rest = traceObject(doc, page, object).filter(({ kind }) => kind !== 'xref-row')
+    return { steps: [step, ...rest], items: itemsFrom(items, object.num) }
+  }
+
+  const object = doc.objectAt(offset)
+  if (!object) return null
+  if (object.value.type === 'stream') {
+    const { data } = object.value
+    const decoded = doc.decode(object.num)
+    if (decoded?.isRaw && contains(data, key, offset)) {
+      return traceDecoded(doc, page, items, decoded.source.id, offset - data.start)
+    }
+  }
+  const value = valueAt(object.value, offset)
+  return {
+    steps: [
+      value
+        ? { kind: 'value', text: value.key ?? undefined, spans: [value.span], isStrong: true }
+        : { kind: 'value', spans: [object.span], isStrong: true },
+      ...traceObject(doc, page, object),
+    ],
+    items: itemsFrom(items, object.num),
+  }
+}
+
+function traceDecoded(
+  doc: PdfStructure,
+  page: Page,
+  items: Item[],
+  source: DecodedId,
+  offset: number,
+): Located | null {
+  const key = sourceKey(source)
+  const touches = (spans: Span[]) => spans.some((span) => contains(span, key, offset))
+
+  let found = items.filter((item) => touches(item.spans))
+  let isWholeStatement = found.length > 1
+  if (found.length === 0) {
+    found = items.filter((item) => touches(item.statement))
+    isWholeStatement = true
+  }
+  if (found.length > 0) {
+    const [first] = found
+    return {
+      // Several items share the operator, so naming just one of them would mislead.
+      steps: traceItem(doc, page, first, isWholeStatement ? first.statement : first.spans).slice(
+        found.length > 1 ? 1 : 0,
+      ),
+      items: found.map((item) => item.id),
+    }
+  }
+  const object = doc.object(source.obj)
+  return object && { steps: traceObject(doc, page, object), items: [] }
+}
+
+function itemsFrom(items: Item[], num: number): number[] {
+  return items
+    .filter((item) => item.obj === num || item.spans.some(({ source }) => source.kind === 'decoded' && source.obj === num))
+    .map((item) => item.id)
+}
+
+/** An object, the objects that lead to it, and where the xref says it is. */
+function traceObject(doc: PdfStructure, page: Page, object: IndirectObject): TraceStep[] {
+  const fromPage = findPath(doc, page.num, object.num)
+  const path = fromPage
+    ? [...fromPage.flatMap((num) => objectStep(doc, num)), ...pagePath(doc, page).slice(1)]
+    : (findPath(doc, null, object.num) ?? [object.num]).flatMap((num) => objectStep(doc, num))
+  return [...path, ...location(doc, object.num), ...fileEnds(doc)]
 }
 
 /** An unfiltered stream's decoded bytes are the file's bytes, so the exact bytes can be shown there too. */
@@ -46,18 +145,19 @@ function rawBytes(doc: PdfStructure, spans: Span[]): TraceStep[] {
   return raw.length > 0 ? [{ kind: 'byte', num: raw[0].start, spans: raw, isStrong: true }] : []
 }
 
-function objectStep(doc: PdfStructure, kind: TraceStep['kind'], num: number): TraceStep[] {
+const KINDS: Record<string, TraceStep['kind']> = { Page: 'page', Pages: 'pages', Catalog: 'catalog', Font: 'font' }
+
+function objectStep(doc: PdfStructure, num: number): TraceStep[] {
   const object = doc.object(num)
-  return object ? [{ kind, num, spans: [object.span] }] : []
+  if (!object) return []
+  const { value } = object
+  const type = value.type === 'dict' ? doc.name(value, 'Type') : null
+  const kind = value.type === 'stream' ? 'stream' : ((type && KINDS[type]) ?? 'object')
+  return [{ kind: kind || 'object', num, text: type ?? undefined, spans: [object.span] }]
 }
 
 function pagePath(doc: PdfStructure, page: Page): TraceStep[] {
-  return [
-    ...objectStep(doc, 'page', page.num),
-    ...page.ancestors.flatMap((num, i) =>
-      objectStep(doc, i === page.ancestors.length - 1 ? 'catalog' : 'pages', num),
-    ),
-  ]
+  return [page.num, ...page.ancestors].flatMap((num) => objectStep(doc, num))
 }
 
 /** The xref row that says where an object is, and the byte it points to. */

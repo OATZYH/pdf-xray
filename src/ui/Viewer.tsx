@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Group, Panel, type PanelImperativeHandle, Separator } from 'react-resizable-panels'
+import type { Item } from '../pdf/content/item.ts'
+import type { SourceId } from '../pdf/syntax/span.ts'
+import type { DocumentInfo, PageInfo } from '../protocol.ts'
+import type { PdfRenderer } from '../render/pdf-page.ts'
+import { Breadcrumb } from './Breadcrumb.tsx'
+import { ByteList, type ByteSection } from './ByteList.tsx'
+import type { Inspector } from './inspector.ts'
+import { PagePane } from './PagePane.tsx'
+import { Pane } from './Pane.tsx'
+import { highlightsOf, type Selection, selectItem } from './selection.ts'
+import { strings } from './strings.ts'
+import { Term } from './Term.tsx'
+
+export type OpenFile = { bytes: Uint8Array; info: DocumentInfo; inspector: Inspector; renderer: PdfRenderer }
+
+const NO_ITEMS: Item[] = []
+
+/** Everything shown once a file is open. One selection drives the highlights in every pane. */
+export function Viewer({ file }: { file: OpenFile }) {
+  const { bytes, info, inspector, renderer } = file
+  const pageIndex = 0
+  const [page, setPage] = useState<PageInfo | null>(null)
+  const [error, setError] = useState(false)
+  const [hover, setHover] = useState<Selection | null>(null)
+  const [pinned, setPinned] = useState<Selection | null>(null)
+  const [treeOpen, setTreeOpen] = useState(false)
+  const tree = useRef<PanelImperativeHandle>(null)
+
+  useEffect(() => {
+    let active = true
+    inspector.call('getPage', pageIndex).then(
+      (result) => active && setPage(result),
+      (reason: unknown) => {
+        if (!active) return
+        console.error(reason)
+        setError(true)
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [inspector, pageIndex])
+
+  useEffect(() => {
+    const unpin = (event: KeyboardEvent) => event.key === 'Escape' && setPinned(null)
+    window.addEventListener('keydown', unpin)
+    return () => window.removeEventListener('keydown', unpin)
+  }, [])
+
+  // Counts pointer moves, so a reply that arrives after a newer move is dropped.
+  const latest = useRef(0)
+  const lastTarget = useRef<string | null>(null)
+
+  const hoverItem = useCallback(
+    (item: Item | null) => {
+      const target = item && `item ${item.id}`
+      if (target === lastTarget.current) return
+      lastTarget.current = target
+      const request = ++latest.current
+      setHover(item && selectItem(item))
+      if (!item) return
+      inspector.call('trace', pageIndex, item.id).then(
+        (steps) => request === latest.current && setHover(selectItem(item, steps)),
+        console.error,
+      )
+    },
+    [inspector, pageIndex],
+  )
+
+  const hoverByte = useCallback(
+    (source: SourceId, offset: number) => {
+      const target = `${JSON.stringify(source)} ${offset}`
+      if (target === lastTarget.current) return
+      lastTarget.current = target
+      const request = ++latest.current
+      inspector.call('traceAt', pageIndex, source, offset).then(
+        (located) => request === latest.current && setHover(located && { ...located, spans: [] }),
+        console.error,
+      )
+    },
+    [inspector, pageIndex],
+  )
+
+  const leave = useCallback(() => hoverItem(null), [hoverItem])
+
+  function pinItem(item: Item | null) {
+    if (!item) return setPinned(null)
+    const selection = hover?.items[0] === item.id && hover.steps.length > 0 ? hover : selectItem(item)
+    setPinned(selection)
+    if (selection.steps.length > 0) return
+    inspector.call('trace', pageIndex, item.id).then((steps) => setPinned(selectItem(item, steps)), console.error)
+  }
+
+  const selection = pinned ?? hover
+  const highlights = useMemo(() => highlightsOf(selection), [selection])
+  const rawSections = useMemo<ByteSection[]>(() => [{ id: { kind: 'file' }, bytes, rows: info.rows }], [bytes, info])
+  const decodedSections = useMemo<ByteSection[]>(
+    () => (page?.sources ?? []).map((source) => ({ ...source, title: sourceTitle(source.id) })),
+    [page],
+  )
+  const listProps = { highlights, scrollKey: pinned, onHover: hoverByte, onLeave: leave, onPin: () => setPinned(hover) }
+
+  function toggleTree() {
+    if (tree.current?.isCollapsed()) tree.current.expand()
+    else tree.current?.collapse()
+  }
+
+  return (
+    <>
+      <div className="toolbar">
+        <button type="button" onClick={toggleTree} title={strings.toggleTree} aria-label={strings.toggleTree} aria-expanded={treeOpen}>
+          ☰
+        </button>
+        <Breadcrumb selection={selection} isPinned={pinned !== null} />
+      </div>
+      {error && <p role="alert">{strings.inspectFailed}</p>}
+      <Group className="panes">
+        <Panel
+          panelRef={tree}
+          id="tree"
+          collapsible
+          defaultSize="0%"
+          minSize="12%"
+          onResize={(size) => setTreeOpen(size.inPixels > 0)}
+        >
+          {/* STUB: FEAT-011 adds the object tree. */}
+          {treeOpen && (
+            <Pane title={strings.objectTree}>
+              <p className="note">
+                {strings.notReady} (<Term>xref</Term>, <Term>trailer</Term>)
+              </p>
+            </Pane>
+          )}
+        </Panel>
+        <Separator className="divider-x" />
+        <Panel id="page" minSize="20%">
+          <PagePane
+            renderer={renderer}
+            pageIndex={pageIndex}
+            items={page?.items ?? NO_ITEMS}
+            selected={selection?.items ?? []}
+            onHover={hoverItem}
+            onPin={pinItem}
+          />
+        </Panel>
+        <Separator className="divider-x" />
+        <Panel id="data" minSize="20%">
+          <Group orientation="vertical">
+            <Panel id="decoded" minSize="15%">
+              <Pane title={strings.decodedStream}>
+                {page && page.sources.length === 0 ? (
+                  <p className="note">{strings.noContent}</p>
+                ) : (
+                  <ByteList sections={decodedSections} {...listProps} />
+                )}
+              </Pane>
+            </Panel>
+            <Separator className="divider-y" />
+            <Panel id="raw" minSize="15%">
+              <Pane title={strings.rawBytes}>
+                <ByteList sections={rawSections} {...listProps} />
+              </Pane>
+            </Panel>
+          </Group>
+        </Panel>
+      </Group>
+    </>
+  )
+}
+
+function sourceTitle(id: SourceId): string {
+  return id.kind === 'file' ? 'file' : `obj ${id.obj} ${id.gen}`
+}

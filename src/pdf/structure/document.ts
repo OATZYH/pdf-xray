@@ -1,6 +1,6 @@
 import { indexOf, isWhitespace, Lexer } from '../syntax/lexer.ts'
 import { parseValue, type PdfDict, type PdfStream, type PdfValue } from '../syntax/objects.ts'
-import type { Source, SourceId, Span } from '../syntax/span.ts'
+import type { DecodedId, Source, Span } from '../syntax/span.ts'
 import { readHeader, type Header } from './header.ts'
 import { readStartXref, readXrefTable, type XrefEntry, type XrefSection } from './xref.ts'
 
@@ -14,7 +14,7 @@ export type IndirectObject = {
 }
 
 export type DecodedStream = {
-  source: Source
+  source: Source & { id: DecodedId }
   /** True when there is no filter, so decoded bytes are the raw bytes. */
   isRaw: boolean
 }
@@ -33,6 +33,7 @@ export class PdfStructure {
 
   #entries = new Map<number, XrefEntry>()
   #objects = new Map<number, IndirectObject | null>()
+  #byOffset: (XrefEntry & { type: 'offset' })[] | null = null
   #streams = new Map<number, DecodedStream | null>()
 
   constructor(bytes: Uint8Array) {
@@ -59,8 +60,32 @@ export class PdfStructure {
     return this.#entries.get(num) ?? null
   }
 
-  entries(): Iterable<XrefEntry> {
-    return this.#entries.values()
+  /** The xref row at a file offset. */
+  entryAtRow(offset: number): XrefEntry | null {
+    for (const section of this.sections) {
+      if (offset < section.span.start || offset >= section.span.end) continue
+      for (const entry of section.entries.values()) {
+        if (entry.row && entry.row.start <= offset && offset < entry.row.end) return entry
+      }
+    }
+    return null
+  }
+
+  /** The object whose bytes include a file offset. */
+  objectAt(offset: number): IndirectObject | null {
+    this.#byOffset ??= [...this.#entries.values()]
+      .filter((entry) => entry.type === 'offset')
+      .sort((a, b) => a.offset - b.offset)
+    let low = 0
+    let high = this.#byOffset.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (this.#byOffset[middle].offset <= offset) low = middle + 1
+      else high = middle
+    }
+    const entry = this.#byOffset[low - 1]
+    const object = entry && this.object(entry.num)
+    return object && offset < object.span.end ? object : null
   }
 
   object(num: number): IndirectObject | null {
@@ -169,7 +194,7 @@ export class PdfStructure {
     let decoded: DecodedStream | null = null
     if (object?.value.type === 'stream') {
       const { data } = object.value
-      const id: SourceId = { kind: 'decoded', obj: num, gen: object.gen, revision: object.revision }
+      const id: DecodedId = { kind: 'decoded', obj: num, gen: object.gen, revision: object.revision }
       decoded = { source: { id, bytes: this.file.bytes.subarray(data.start, data.end) }, isRaw: true }
     }
     this.#streams.set(num, decoded)

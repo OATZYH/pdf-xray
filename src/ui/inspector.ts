@@ -1,10 +1,10 @@
-import type { OpenResult, Request, Response } from '../protocol.ts'
+import type { InspectorApi, Method, Request, Response } from '../protocol.ts'
 
 /** Talks to the inspector worker. Each request has an id, so replies can arrive in any order. */
 export class Inspector {
   #worker = new Worker(new URL('../worker/inspector.worker.ts', import.meta.url), { type: 'module' })
   #nextId = 1
-  #pending = new Map<number, PromiseWithResolvers<OpenResult>>()
+  #pending = new Map<number, PromiseWithResolvers<unknown>>()
 
   constructor() {
     this.#worker.onmessage = ({ data }: MessageEvent<Response>) => {
@@ -19,13 +19,12 @@ export class Inspector {
     }
   }
 
-  open(bytes: Uint8Array): Promise<OpenResult> {
-    const request = Promise.withResolvers<OpenResult>()
+  call<M extends Method>(method: M, ...args: Parameters<InspectorApi[M]>): Promise<ReturnType<InspectorApi[M]>> {
+    const request = Promise.withResolvers<unknown>()
     const id = this.#nextId++
     this.#pending.set(id, request)
-    const copy = bytes.slice()
-    this.#worker.postMessage({ id, type: 'open', bytes: copy } satisfies Request, [copy.buffer])
-    return request.promise
+    this.#worker.postMessage({ id, method, args } as Request)
+    return request.promise as Promise<ReturnType<InspectorApi[M]>>
   }
 
   dispose() {

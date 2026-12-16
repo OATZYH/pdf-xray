@@ -2,8 +2,8 @@ import { interpretPage } from './content/interpreter.ts'
 import type { Item } from './content/item.ts'
 import { PdfStructure } from './structure/document.ts'
 import { readPages, type Page } from './structure/pages.ts'
-import type { Source } from './syntax/span.ts'
-import { traceItem, type TraceStep } from './trace/trace.ts'
+import type { Source, SourceId } from './syntax/span.ts'
+import { type Located, traceItem, traceOffset, type TraceStep } from './trace/trace.ts'
 
 export type PageContent = {
   items: Item[]
@@ -16,7 +16,10 @@ export type PdfDocument = {
   pages: Page[]
   /** Interprets a page. Recent pages are kept. */
   page(index: number): PageContent
+  /** The chain from an item on a page down to the file. */
   trace(pageIndex: number, itemId: number): TraceStep[]
+  /** The chain for one byte, and the page's items that come from it. */
+  traceAt(pageIndex: number, source: SourceId, offset: number): Located | null
 }
 
 const CACHED_PAGES = 5
@@ -47,5 +50,6 @@ export function parse(bytes: Uint8Array): PdfDocument {
     pages,
     page,
     trace: (index, itemId) => traceItem(structure, pages[index], page(index).items[itemId]),
+    traceAt: (index, source, offset) => traceOffset(structure, pages[index], page(index).items, source, offset),
   }
 }
