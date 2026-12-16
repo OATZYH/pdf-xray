@@ -2,6 +2,7 @@
 import type { Confidence, Invisible, Item } from '../pdf/content/item.ts'
 import type { Problem } from '../pdf/structure/document.ts'
 import type { TreeNode } from '../pdf/structure/tree.ts'
+import type { SourceView } from '../protocol.ts'
 import type { TraceStep } from '../pdf/trace/trace.ts'
 
 export const strings = {
@@ -51,6 +52,7 @@ export const strings = {
   showInvisible: 'แสดงสิ่งที่มองไม่เห็น',
   invisibleCount: (count: number) => `${count} รายการ`,
   stack: (count: number) => `ซ้อนกันตรงนี้ ${count} รายการ (Alt + เลื่อนล้อเมาส์เพื่อสลับ)`,
+  whatIsThis: 'คืออะไร?',
   pretty: 'จัดบรรทัดตาม operator',
   noContent: 'หน้านี้ไม่มี content stream',
   fileSize: (size: number) => `${size.toLocaleString('th-TH')} ไบต์`,
@@ -72,6 +74,23 @@ export function invisibleLabel(reason: Invisible): string {
     case 'hidden-layer': return 'มองไม่เห็น: อยู่ใน layer ที่ปิดอยู่'
     case 'hidden-annotation': return 'มองไม่เห็น: annotation ถูกซ่อน'
   }
+}
+
+/** The heading of a stream: which object it is, where it comes from, and how it was decoded. */
+export function sourceTitle({ id, bytes, origin }: SourceView): string {
+  if (id.kind === 'file' || !origin) return 'file'
+  const from = {
+    contents: `มาจาก /Contents ของ Page obj ${origin.page}`,
+    form: 'form XObject ที่เรียกด้วย Do',
+    annotation: 'รูปลักษณ์ (/AP) ของ annotation',
+    'object-stream': 'object stream (ไม่ใช่คำสั่งวาด)',
+    'xref-stream': 'xref stream (ไม่ใช่คำสั่งวาด)',
+    other: 'stream',
+  }[origin.kind]
+  const size = origin.filters.length > 0
+    ? `${origin.filters.join(' → ')}: ${origin.rawSize.toLocaleString('th-TH')} → ${strings.fileSize(bytes.length)}`
+    : `ไม่ใช้ filter: ${strings.fileSize(bytes.length)}`
+  return `obj ${id.obj} ${id.gen} · ${from} · ${size}`
 }
 
 export function tagLabel(tag: NonNullable<TreeNode['tag']>): string {

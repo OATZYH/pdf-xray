@@ -6,6 +6,7 @@ import type { DocumentInfo, PageInfo, SourceView } from '../protocol.ts'
 import type { PdfRenderer } from '../render/pdf-page.ts'
 import { Breadcrumb } from './Breadcrumb.tsx'
 import { ByteList, type ByteSection } from './ByteList.tsx'
+import { ContentStreamHelp } from './ContentStreamHelp.tsx'
 import { DataColumn, STRIP_WIDTH } from './DataColumn.tsx'
 import type { Inspector } from './inspector.ts'
 import { ItemDetails } from './ItemDetails.tsx'
@@ -14,7 +15,7 @@ import { PagePane } from './PagePane.tsx'
 import { Pane } from './Pane.tsx'
 import { QpdfDialog } from './QpdfDialog.tsx'
 import { highlightsOf, type Selection, selectItem } from './selection.ts'
-import { problemLabel, strings } from './strings.ts'
+import { problemLabel, sourceTitle, strings } from './strings.ts'
 import { Term } from './Term.tsx'
 
 export type OpenFile = { name: string; bytes: Uint8Array; info: DocumentInfo; inspector: Inspector; renderer: PdfRenderer }
@@ -110,7 +111,7 @@ export function Viewer({ file }: { file: OpenFile }) {
     () => 
       [...(page?.sources ?? []), ...extraSources].map((source) => ({
         ...source,
-        title: sourceTitle(source.id),
+        title: sourceTitle(source),
         rows: (isPretty && source.pretty) || source.rows,
       })),
     [page, extraSources, isPretty],
@@ -126,13 +127,13 @@ export function Viewer({ file }: { file: OpenFile }) {
     }
     if (missing.size === 0) return
     let active = true
-    Promise.all([...missing.values()].map((id) => inspector.call('getSource', id))).then((found) => {
+    Promise.all([...missing.values()].map((id) => inspector.call('getSource', pageIndex, id))).then((found) => {
       if (active) setExtraSources((current) => [...current, ...found.filter((source) => source !== null)])
     }, console.error)
     return () => {
       active = false
     }
-  }, [pinned, decodedSections, inspector])
+  }, [pinned, decodedSections, inspector, pageIndex])
 
   function changePage(index: number) {
     latest.current++
@@ -221,7 +222,12 @@ export function Viewer({ file }: { file: OpenFile }) {
             isColumnOpen={dataOpen}
             decoded={{
               title: strings.decodedStream,
-              actions: <button type="button" aria-pressed={isPretty} onClick={() => setPretty(!isPretty)}>{strings.pretty}</button>,
+              actions: (
+                <>
+                  <ContentStreamHelp />
+                  <button type="button" aria-pressed={isPretty} onClick={() => setPretty(!isPretty)}>{strings.pretty}</button>
+                </>
+              ),
               content: page && page.sources.length === 0 ? (
                 <p className="note">{strings.noContent}</p>
               ) : (
@@ -243,8 +249,4 @@ export function Viewer({ file }: { file: OpenFile }) {
       </Group>
     </>
   )
-}
-
-function sourceTitle(id: SourceId): string {
-  return id.kind === 'file' ? 'file' : `obj ${id.obj} ${id.gen}`
 }

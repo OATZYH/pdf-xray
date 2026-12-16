@@ -2,7 +2,8 @@ import { type Interpreted, interpretPage } from './content/interpreter.ts'
 import { PdfStructure } from './structure/document.ts'
 import { readPages, type Page } from './structure/pages.ts'
 import { FileTree, type TreeNode } from './structure/tree.ts'
-import type { SourceId } from './syntax/span.ts'
+import type { DecodedId, SourceId } from './syntax/span.ts'
+import { type Origin, originOf } from './trace/origin.ts'
 import { type Located, traceItem, traceOffset, type TraceStep } from './trace/trace.ts'
 
 export type PdfDocument = {
@@ -14,6 +15,8 @@ export type PdfDocument = {
   page(index: number): Interpreted
   /** The chain from an item on a page down to the file. */
   trace(pageIndex: number, itemId: number): TraceStep[]
+  /** Where a decoded stream comes from, as seen from a page. */
+  origin(pageIndex: number, id: DecodedId): Origin
   /** The chain for one byte, and the page's items that come from it. */
   traceAt(pageIndex: number, source: SourceId, offset: number): Located | null
 }
@@ -47,6 +50,7 @@ export function parse(bytes: Uint8Array): PdfDocument {
     treeChildren: (id) => tree.children(id),
     page,
     trace: (index, itemId) => traceItem(structure, pages[index], page(index).items[itemId]),
+    origin: (index, id) => originOf(structure, id, pages[index] ?? null, page(index).items),
     traceAt: (index, source, offset) => traceOffset(structure, pages[index] ?? null, page(index).items, source, offset),
   }
 }

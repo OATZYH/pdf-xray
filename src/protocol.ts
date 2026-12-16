@@ -4,6 +4,7 @@ import type { Problem } from './pdf/structure/document.ts'
 import type { TreeNode } from './pdf/structure/tree.ts'
 import type { Rows } from './pdf/syntax/rows.ts'
 import type { DecodedId, Source, SourceId } from './pdf/syntax/span.ts'
+import type { Origin } from './pdf/trace/origin.ts'
 import type { Located, TraceStep } from './pdf/trace/trace.ts'
 
 export type DocumentInfo = {
@@ -20,6 +21,8 @@ export type SourceView = Source & {
   rows: Rows
   /** One row per operation. Only for content streams. */
   pretty?: Rows
+  /** Only for decoded streams. */
+  origin?: Origin
 }
 
 export type PageInfo = {
@@ -36,7 +39,7 @@ export type InspectorApi = {
   open(bytes: Uint8Array<ArrayBuffer>): DocumentInfo
   getPage(index: number): PageInfo
   /** A decoded stream that isn't part of the page, such as an object stream. */
-  getSource(id: DecodedId): SourceView | null
+  getSource(page: number, id: DecodedId): SourceView | null
   xref(): XrefLocation[]
   treeChildren(id: number | null): TreeNode[]
   trace(page: number, item: number): TraceStep[]

@@ -32,13 +32,17 @@ const api: InspectorApi = {
     const { items, sources } = opened().page(index)
     return {
       items,
-      sources: sources.map((source) => ({ ...view(source), pretty: prettyRows(source) })),
+      sources: sources.map((source) => ({
+        ...view(source),
+        pretty: prettyRows(source),
+        origin: source.id.kind === 'decoded' ? opened().origin(index, source.id) : undefined,
+      })),
       problems: opened().structure.problems,
     }
   },
-  getSource(id) {
+  getSource(page, id) {
     const decoded = opened().structure.decode(id.obj, id.revision)
-    return decoded && view(decoded.source)
+    return decoded && { ...view(decoded.source), origin: opened().origin(page, id) }
   },
   xref: () =>
     [...opened().structure.entries()].flatMap((entry) => {

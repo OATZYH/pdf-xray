@@ -233,7 +233,9 @@ button:disabled {
 
 .byte-title {
   padding-left: 12px;
-  color: var(--muted);
+  color: var(--accent);
+  font-family: system-ui, 'Noto Sans Thai', sans-serif;
+  font-weight: 600;
 }
 
 .strong {
@@ -515,6 +517,46 @@ td {
   font-weight: 600;
   white-space: nowrap;
   writing-mode: vertical-rl;
+}
+
+.help {
+  inset: 52px 12px auto auto;
+  width: min(600px, calc(100vw - 24px));
+  max-height: calc(100vh - 72px);
+  padding: 16px;
+  overflow: auto;
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  white-space: normal;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+.help h2 {
+  font-size: 0.95rem;
+}
+
+.help > * + h2 {
+  margin-top: 12px;
+}
+
+.help ol {
+  padding-left: 1.5em;
+}
+
+.help code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--bg);
+  white-space: pre;
+}
+
+.help-note {
+  margin-top: 8px;
+  color: var(--muted);
 }
 
 .preset-menu {
