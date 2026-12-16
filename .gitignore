@@ -1,4 +1,11 @@
 node_modules/
 dist/
+*.local
+*.log
 .DS_Store
 pdf-xray-fixtures.zip
+
+# Written by scripts/prepare.ts
+public/pdfjs/
+public/licenses/
+src/pdf/fonts/generated/

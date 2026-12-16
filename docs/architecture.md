@@ -238,7 +238,7 @@ There is one deployed environment, production on GitHub Pages. Each push to `mai
 - PDF text is rendered as text, never as HTML.
 - JavaScript inside PDFs is not run.
 
-**Privacy.** A Content Security Policy in a `<meta>` tag limits connections to the app's own origin, so the browser enforces the privacy promise. The exact directives pdf.js needs for WebAssembly and fonts must be checked during the build.
+**Privacy.** A Content Security Policy in a `<meta>` tag limits the page's connections to the app's own origin. It does not cover the two workers: a test showed a worker can still reach other origins, and covering workers needs a header GitHub Pages can't send. For worker code, privacy rests on our code and pdf.js making no outside requests.
 
 **Performance.** Objects are indexed at open, then tokenized only when needed. Page geometry is cached for recently viewed pages. Start with plain objects, and move to packed arrays only if a measurement calls for it.
 
@@ -289,4 +289,3 @@ The timings are proposed targets, not measurements.
 **Needed before building**
 
 - **The text-item count.** The handoff's count of 3 comes from pdf.js and includes an empty end-of-line item that pdf.js adds. Our parser should find the two visible strings, so the test should assert those.
-- **Standard-14 font widths.** Download Adobe's Core14 AFM files (APAFML licence) and keep them unmodified in the repo with their licence. The build generates a compact widths JSON from them.

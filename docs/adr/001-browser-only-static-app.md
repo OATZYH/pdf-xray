@@ -18,6 +18,6 @@ We will ship a static single-page app with all processing in the browser, deploy
 
 ## Consequences
 
-- Privacy can be enforced by a Content Security Policy, set in a `<meta>` tag.
+- A Content Security Policy in a `<meta>` tag stops the page from contacting other origins. It doesn't apply to workers, which would need a response header.
 - `SharedArrayBuffer` is unavailable in practice, because it needs COOP/COEP response headers. Threads have to copy or transfer bytes (see [ADR-005](005-worker-owns-structure.md)).
 - Very large files are limited by browser memory.

@@ -1,2 +1,4 @@
 # PDF offsets are counted in bytes, so Git must never change line endings in these files.
 *.pdf binary
+# Adobe's AFM files must stay unmodified.
+third_party/** -text

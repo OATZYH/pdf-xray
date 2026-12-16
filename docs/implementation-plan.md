@@ -22,6 +22,8 @@ pdf-xray shows a rendered PDF page beside its raw data and links the two on hove
 
 ## 2. Walking skeleton
 
+**Done locally on 2026-12-17.** See the [scaffold notes](scaffold-notes.md).
+
 - **Real:** resizable panes, `sample.pdf` drawn by pdf.js, and its bytes in the raw pane. The inspector worker receives the file and replies with its size and PDF version.
 - **Stubbed:** parsing beyond the header, hover, the object tree and upload.
 - **Done when:** type-check, test and build pass, and the production build works locally under `/pdf-xray/` with the Content Security Policy on.
@@ -124,13 +126,13 @@ graph LR
 
 ## 6. Engineering foundations
 
-- [ ] Strict TypeScript and pinned library versions
-- [ ] A check that `pdf/` never imports React, pdf.js or browser APIs
-- [ ] Vitest with the one smoke test
-- [ ] GitHub Actions workflow: type-check, test, build, then deploy to Pages (inactive until pushed)
-- [ ] Content Security Policy in `index.html`
-- [ ] Adobe Core14 AFM files, unmodified, beside their APAFML licence, and a build script that generates the widths JSON
-- [ ] Thai UI strings in one file, and a reusable link from PDF terms to the glossary
+- [x] Strict TypeScript and pinned library versions
+- [x] A check that `pdf/` never imports React, pdf.js or browser APIs
+- [x] Vitest with the one smoke test
+- [ ] GitHub Actions workflow: type-check, test, build, then deploy to Pages (written; unproven until pushed)
+- [x] Content Security Policy, added to `index.html` by the production build
+- [x] Adobe Core14 AFM files, unmodified, beside their APAFML licence, and a build script that generates the widths JSON
+- [x] Thai UI strings in one file, and a reusable link from PDF terms to the glossary
 - [x] PDFs marked as binary in Git, so line-ending changes can't shift offsets
 
 ## 7. Risks and assumptions

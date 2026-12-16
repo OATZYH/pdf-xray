@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/incompatible-library": "off",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "no-restricted-imports": [
+      "error",
+      { "patterns": [{ "group": ["pdfjs-dist", "pdfjs-dist/**"], "message": "Only src/render may import pdf.js (ADR-002)." }] }
+    ]
+  },
+  "overrides": [
+    { "files": ["src/render/**"], "rules": { "no-restricted-imports": "off" } },
+    {
+      "files": ["src/pdf/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react", "react-dom", "react-dom/**", "pdfjs-dist", "pdfjs-dist/**", "**/ui/**", "**/render/**", "**/worker/**", "**/protocol.ts"],
+                "message": "src/pdf must not depend on the UI, pdf.js or the worker."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

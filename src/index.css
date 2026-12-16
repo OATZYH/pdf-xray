@@ -1,0 +1,149 @@
+/* Placeholder look. Replace these values when a design system exists. */
+:root {
+  --bg: #f4f4f1;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #59636e;
+  --line: #d1d5da;
+  --accent: #0b5cad;
+  --error: #b42318;
+  font-family: system-ui, 'Noto Sans Thai', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+header h1 {
+  font-size: 1rem;
+}
+
+header button {
+  border: 1px solid var(--line);
+  background: none;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.breadcrumb {
+  flex: 1;
+  color: var(--muted);
+}
+
+.panes {
+  flex: 1;
+  min-height: 0;
+}
+
+.pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.pane h2 {
+  font-size: 0.8rem;
+  padding: 6px 12px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.page {
+  padding: 24px;
+  min-height: 100%;
+  background: var(--bg);
+}
+
+.page canvas {
+  display: block;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+
+.raw {
+  height: 100%;
+  overflow: auto;
+}
+
+.raw-rows {
+  position: relative;
+}
+
+.raw-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  white-space: pre;
+  font: 13px/20px ui-monospace, Menlo, Consolas, monospace;
+}
+
+.raw-row code {
+  font: inherit;
+}
+
+.offset {
+  width: 9ch;
+  padding-right: 2ch;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+
+.note {
+  padding: 12px;
+  color: var(--muted);
+}
+
+.term {
+  color: var(--accent);
+}
+
+[data-separator] {
+  background: var(--line);
+}
+
+.divider-x {
+  width: 5px;
+}
+
+.divider-y {
+  height: 5px;
+}
+
+[data-separator]:hover,
+[data-separator]:focus-visible {
+  background: var(--accent);
+}
+
+[role='alert'] {
+  padding: 8px 12px;
+  color: var(--error);
+}
