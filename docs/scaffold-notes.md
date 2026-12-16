@@ -1,6 +1,6 @@
 # Scaffold notes
 
-Built on 2026-12-17 with Node 24.22.0 and npm 11.19.1.
+Built on 2026-12-17 with Node 24.22.0.
 
 ## Generator
 
@@ -10,7 +10,7 @@ Built on 2026-12-17 with Node 24.22.0 and npm 11.19.1.
 
 ## Choices the architecture left open
 
-- **npm**, because the handoff uses `npm run dev`.
+- **Bun** as package manager and script runner. The skeleton first used npm and was switched on request. Vite and Vitest stay, as the architecture chose them.
 - **One package at the repo root**, because everything ships as one static app.
 - **`react-resizable-panels`** for the resizable panes.
 - **Oxlint**, which the Vite template includes.
@@ -31,7 +31,7 @@ The AFM files came from Adobe: `https://download.macromedia.com/pub/developer/op
 ## Findings
 
 - **The Content Security Policy doesn't cover workers.** A test page was blocked from contacting another origin, but a worker it started was not. Covering workers needs a response header, which GitHub Pages can't send.
-- **The policy is added to production builds only**, because the dev server uses inline scripts. Use `npm run preview` to test with it on.
+- **The policy is added to production builds only**, because the dev server uses inline scripts. Use `bun run preview` to test with it on.
 - **Vite allows one preview server per project** unless `--bypass-lock` is passed.
 - **The JavaScript bundle is about 770 kB** (233 kB compressed), mostly pdf.js. Vite warns about it.
 

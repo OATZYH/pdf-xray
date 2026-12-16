@@ -4,7 +4,7 @@ Read first: `docs/architecture.md`, `docs/adr/`, `docs/implementation-plan.md`. 
 
 ## Commands
 
-`npm run dev` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run build` · `npm run preview`
+`bun run dev` · `bun run lint` · `bun run typecheck` · `bun run test` · `bun run build` · `bun run preview`
 
 ## Rules
 

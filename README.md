@@ -6,20 +6,20 @@ A learning tool that shows a rendered PDF page next to the raw data behind it. H
 
 ## Run it
 
-Needs Node 22.18 or newer.
+Needs [Bun](https://bun.sh). Vite and Vitest also use Node 22.12 or newer.
 
 ```sh
-npm install
-npm run dev      # then open the URL it prints, ending in /pdf-xray/
+bun install
+bun run dev      # then open the URL it prints, ending in /pdf-xray/
 ```
 
 | Command | What it does |
 |---|---|
-| `npm run lint` | Lint, including the module boundary rules |
-| `npm run typecheck` | Type-check the parser, app and scripts |
-| `npm test` | Run the smoke test |
-| `npm run build` | Build the static site into `dist/` |
-| `npm run preview` | Serve `dist/` locally, with the security policy on |
+| `bun run lint` | Lint, including the module boundary rules |
+| `bun run typecheck` | Type-check the parser, app and scripts |
+| `bun run test` | Run the smoke test |
+| `bun run build` | Build the static site into `dist/` |
+| `bun run preview` | Serve `dist/` locally, with the security policy on |
 
 ## Where things are
 
