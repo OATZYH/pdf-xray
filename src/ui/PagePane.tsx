@@ -5,13 +5,15 @@ import { itemsAt } from './hit-test.ts'
 import { Pane } from './Pane.tsx'
 import { strings } from './strings.ts'
 
-const SCALE = 1.5
+const SCALES = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 /** How close the pointer must be to a thin item, in CSS pixels. */
 const TOLERANCE = 2
 
 type Props = {
   renderer: PdfRenderer
   pageIndex: number
+  pageCount: number
+  onPageChange(index: number): void
   items: Item[]
   selected: number[]
   onHover(item: Item | null): void
@@ -19,14 +21,16 @@ type Props = {
   onPin(item: Item | null): void
 }
 
-export function PagePane({ renderer, pageIndex, items, selected, onHover, onPin }: Props) {
+export function PagePane({ renderer, pageIndex, pageCount, onPageChange, items, selected, onHover, onPin }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<PageView | null>(null)
+  const [zoom, setZoom] = useState(3)
+  const scale = SCALES[zoom]
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    renderer.draw(pageIndex, SCALE, container.current!, controller.signal).then(
+    renderer.draw(pageIndex, scale, container.current!, controller.signal).then(
       (drawn) => {
         setView(drawn)
         setFailed(false)
@@ -38,17 +42,42 @@ export function PagePane({ renderer, pageIndex, items, selected, onHover, onPin 
       },
     )
     return () => controller.abort()
-  }, [renderer, pageIndex])
+  }, [renderer, pageIndex, scale])
 
   function itemUnder(event: MouseEvent): Item | null {
     if (!view) return null
     const box = container.current!.getBoundingClientRect()
     const [x, y] = view.toPdf(event.clientX - box.left, event.clientY - box.top)
-    return itemsAt(items, x, y, TOLERANCE / SCALE)[0] ?? null
+    return itemsAt(items, x, y, TOLERANCE / scale)[0] ?? null
   }
 
   return (
-    <Pane title={strings.page}>
+    <Pane
+      title={strings.page}
+      actions={
+        <>
+          <button type="button" aria-label={strings.previousPage} disabled={pageIndex === 0} onClick={() => onPageChange(pageIndex - 1)}>‹</button>
+          <label>
+            <input
+              type="number"
+              aria-label={strings.pageNumber}
+              min={1}
+              max={pageCount}
+              value={pageIndex + 1}
+              onChange={(event) => {
+                const number = event.target.valueAsNumber
+                if (number >= 1 && number <= pageCount) onPageChange(Math.floor(number) - 1)
+              }}
+            />{' '}
+            / {pageCount}
+          </label>
+          <button type="button" aria-label={strings.nextPage} disabled={pageIndex >= pageCount - 1} onClick={() => onPageChange(pageIndex + 1)}>›</button>
+          <button type="button" aria-label={strings.zoomOut} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>−</button>
+          <span>{scale * 100}%</span>
+          <button type="button" aria-label={strings.zoomIn} disabled={zoom === SCALES.length - 1} onClick={() => setZoom(zoom + 1)}>+</button>
+        </>
+      }
+    >
       {failed && <p role="alert">{strings.pageFailed}</p>}
       <div className="page-area" onClick={(event) => onPin(itemUnder(event))}>
         <div className="page" onMouseMove={(event) => onHover(itemUnder(event))} onMouseLeave={() => onHover(null)}>

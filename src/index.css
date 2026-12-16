@@ -96,11 +96,42 @@ button {
   background: var(--surface);
 }
 
-.pane h2 {
-  font-size: 0.8rem;
-  padding: 6px 12px;
-  white-space: nowrap;
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  padding: 3px 12px;
   border-bottom: 1px solid var(--line);
+}
+
+.pane-head h2 {
+  flex: 1;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.pane-actions input[type='number'] {
+  width: 5em;
+}
+
+.pane-actions button {
+  padding: 1px 8px;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .pane-body {
@@ -213,4 +244,41 @@ button {
 [role='alert'] {
   padding: 8px 12px;
   color: var(--error);
+}
+
+.open-file {
+  padding: 4px 10px;
+  border-radius: 4px;
+  color: #fff;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+.open-file:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.open-file input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.warning,
+.problems {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  background: #fff4d6;
+  border-bottom: 1px solid var(--line);
+}
+
+.problems ul {
+  max-height: 8em;
+  overflow: auto;
 }

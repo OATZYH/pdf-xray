@@ -1,13 +1,16 @@
 // What the UI can ask the inspector worker, and what it gets back.
 import type { Item } from './pdf/content/item.ts'
+import type { Problem } from './pdf/structure/document.ts'
 import type { Rows } from './pdf/syntax/rows.ts'
-import type { Source, SourceId } from './pdf/syntax/span.ts'
+import type { DecodedId, Source, SourceId } from './pdf/syntax/span.ts'
 import type { Located, TraceStep } from './pdf/trace/trace.ts'
 
 export type DocumentInfo = {
   size: number
   version: string | null
   pageCount: number
+  isEncrypted: boolean
+  problems: Problem[]
   rows: Rows
 }
 
@@ -17,11 +20,15 @@ export type SourceView = Source & { rows: Rows }
 export type PageInfo = {
   items: Item[]
   sources: SourceView[]
+  /** Everything found wrong with the file so far. Reading more of it can find more. */
+  problems: Problem[]
 }
 
 export type InspectorApi = {
   open(bytes: Uint8Array<ArrayBuffer>): DocumentInfo
   getPage(index: number): PageInfo
+  /** A decoded stream that isn't part of the page, such as an object stream. */
+  getSource(id: DecodedId): SourceView | null
   trace(page: number, item: number): TraceStep[]
   traceAt(page: number, source: SourceId, offset: number): Located | null
 }

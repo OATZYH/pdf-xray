@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator } from 'react-resizable-panels'
 import type { Item } from '../pdf/content/item.ts'
-import type { SourceId } from '../pdf/syntax/span.ts'
-import type { DocumentInfo, PageInfo } from '../protocol.ts'
+import { type DecodedId, type SourceId, sourceKey } from '../pdf/syntax/span.ts'
+import type { DocumentInfo, PageInfo, SourceView } from '../protocol.ts'
 import type { PdfRenderer } from '../render/pdf-page.ts'
 import { Breadcrumb } from './Breadcrumb.tsx'
 import { ByteList, type ByteSection } from './ByteList.tsx'
@@ -10,17 +10,18 @@ import type { Inspector } from './inspector.ts'
 import { PagePane } from './PagePane.tsx'
 import { Pane } from './Pane.tsx'
 import { highlightsOf, type Selection, selectItem } from './selection.ts'
-import { strings } from './strings.ts'
+import { problemLabel, strings } from './strings.ts'
 import { Term } from './Term.tsx'
 
-export type OpenFile = { bytes: Uint8Array; info: DocumentInfo; inspector: Inspector; renderer: PdfRenderer }
+export type OpenFile = { name: string; bytes: Uint8Array; info: DocumentInfo; inspector: Inspector; renderer: PdfRenderer }
 
 const NO_ITEMS: Item[] = []
 
 /** Everything shown once a file is open. One selection drives the highlights in every pane. */
 export function Viewer({ file }: { file: OpenFile }) {
   const { bytes, info, inspector, renderer } = file
-  const pageIndex = 0
+  const [pageIndex, setPageIndex] = useState(0)
+  const [extraSources, setExtraSources] = useState<SourceView[]>([])
   const [page, setPage] = useState<PageInfo | null>(null)
   const [error, setError] = useState(false)
   const [hover, setHover] = useState<Selection | null>(null)
@@ -97,10 +98,39 @@ export function Viewer({ file }: { file: OpenFile }) {
   const highlights = useMemo(() => highlightsOf(selection), [selection])
   const rawSections = useMemo<ByteSection[]>(() => [{ id: { kind: 'file' }, bytes, rows: info.rows }], [bytes, info])
   const decodedSections = useMemo<ByteSection[]>(
-    () => (page?.sources ?? []).map((source) => ({ ...source, title: sourceTitle(source.id) })),
-    [page],
+    () => [...(page?.sources ?? []), ...extraSources].map((source) => ({ ...source, title: sourceTitle(source.id) })),
+    [page, extraSources],
   )
   const listProps = { highlights, scrollKey: pinned, onHover: hoverByte, onLeave: leave, onPin: () => setPinned(hover) }
+
+  // A pinned chain can lead to a stream that isn't on the page, such as an object stream.
+  useEffect(() => {
+    const shown = new Set(decodedSections.map(({ id }) => sourceKey(id)))
+    const missing = new Map<string, DecodedId>()
+    for (const { source } of [...highlightsOf(pinned).strong, ...highlightsOf(pinned).light]) {
+      if (source.kind === 'decoded' && !shown.has(sourceKey(source))) missing.set(sourceKey(source), source)
+    }
+    if (missing.size === 0) return
+    let active = true
+    Promise.all([...missing.values()].map((id) => inspector.call('getSource', id))).then((found) => {
+      if (active) setExtraSources((current) => [...current, ...found.filter((source) => source !== null)])
+    }, console.error)
+    return () => {
+      active = false
+    }
+  }, [pinned, decodedSections, inspector])
+
+  function changePage(index: number) {
+    latest.current++
+    lastTarget.current = null
+    setPageIndex(index)
+    setPage(null)
+    setExtraSources([])
+    setHover(null)
+    setPinned(null)
+  }
+
+  const problems = page?.problems ?? info.problems
 
   function toggleTree() {
     if (tree.current?.isCollapsed()) tree.current.expand()
@@ -116,6 +146,12 @@ export function Viewer({ file }: { file: OpenFile }) {
         <Breadcrumb selection={selection} isPinned={pinned !== null} />
       </div>
       {error && <p role="alert">{strings.inspectFailed}</p>}
+      {problems.length > 0 && (
+        <details className="problems">
+          <summary>{strings.problems(problems.length)}</summary>
+          <ul>{problems.map((problem, i) => <li key={i}>{problemLabel(problem)}</li>)}</ul>
+        </details>
+      )}
       <Group className="panes">
         <Panel
           panelRef={tree}
@@ -139,6 +175,8 @@ export function Viewer({ file }: { file: OpenFile }) {
           <PagePane
             renderer={renderer}
             pageIndex={pageIndex}
+            pageCount={info.pageCount}
+            onPageChange={changePage}
             items={page?.items ?? NO_ITEMS}
             selected={selection?.items ?? []}
             onHover={hoverItem}

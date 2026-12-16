@@ -30,10 +30,12 @@ const CACHED_PAGES = 5
  */
 export function parse(bytes: Uint8Array): PdfDocument {
   const structure = new PdfStructure(bytes)
-  const pages = readPages(structure)
+  // Strings and streams in an encrypted file can't be read, so don't pretend otherwise.
+  const pages = structure.isEncrypted ? [] : readPages(structure)
   const cache = new Map<number, PageContent>()
 
   function page(index: number): PageContent {
+    if (!pages[index]) return { items: [], sources: [] }
     const cached = cache.get(index)
     if (cached) return cached
     const content: PageContent = {
@@ -50,6 +52,6 @@ export function parse(bytes: Uint8Array): PdfDocument {
     pages,
     page,
     trace: (index, itemId) => traceItem(structure, pages[index], page(index).items[itemId]),
-    traceAt: (index, source, offset) => traceOffset(structure, pages[index], page(index).items, source, offset),
+    traceAt: (index, source, offset) => traceOffset(structure, pages[index] ?? null, page(index).items, source, offset),
   }
 }

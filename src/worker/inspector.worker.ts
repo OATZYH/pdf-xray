@@ -1,12 +1,18 @@
 import { parse, type PdfDocument } from '../pdf/index.ts'
 import { verbatimRows } from '../pdf/syntax/rows.ts'
-import type { InspectorApi, Request, Response } from '../protocol.ts'
+import type { Source } from '../pdf/syntax/span.ts'
+import type { InspectorApi, Request, Response, SourceView } from '../protocol.ts'
 
 let current: PdfDocument | null = null
 
 function opened(): PdfDocument {
   if (!current) throw new Error('No file is open')
   return current
+}
+
+/** Copies the bytes, so a view of the whole file isn't sent along with a small stream. */
+function view({ id, bytes }: Source): SourceView {
+  return { id, bytes: bytes.slice(), rows: verbatimRows(bytes) }
 }
 
 const api: InspectorApi = {
@@ -16,6 +22,8 @@ const api: InspectorApi = {
       size: bytes.length,
       version: current.structure.header?.version ?? null,
       pageCount: current.pages.length,
+      isEncrypted: current.structure.isEncrypted,
+      problems: current.structure.problems,
       rows: verbatimRows(bytes),
     }
   },
@@ -23,9 +31,13 @@ const api: InspectorApi = {
     const { items, sources } = opened().page(index)
     return {
       items,
-      // Copies, so a view of the whole file isn't sent along with a small stream.
-      sources: sources.map(({ id, bytes }) => ({ id, bytes: bytes.slice(), rows: verbatimRows(bytes) })),
+      sources: sources.map(view),
+      problems: opened().structure.problems,
     }
+  },
+  getSource(id) {
+    const decoded = opened().structure.decode(id.obj, id.revision)
+    return decoded && view(decoded.source)
   },
   trace: (page, item) => opened().trace(page, item),
   traceAt: (page, source, offset) => opened().traceAt(page, source, offset),

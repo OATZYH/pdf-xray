@@ -1,6 +1,7 @@
 import { indexOf, isWhitespace, lastIndexOf, Lexer } from '../syntax/lexer.ts'
 import { parseValue, type PdfDict } from '../syntax/objects.ts'
 import type { Source, Span } from '../syntax/span.ts'
+import type { IndirectObject } from './document.ts'
 
 /** Where an xref says an object is. `row` is the xref row itself, if there is one. */
 export type XrefEntry =
@@ -10,12 +11,16 @@ export type XrefEntry =
 
 export type XrefSection = {
   kind: 'table' | 'stream' | 'reconstructed'
+  /** 1 is the original file, and each incremental update adds one. */
+  revision: number
   /** The whole section: `xref` up to the trailer, or the xref stream object. */
   span: Span
   entries: Map<number, XrefEntry>
   trailer: PdfDict
-  /** The stream object's number, for an xref stream. */
-  obj?: number
+  /** The stream object, for an xref stream. */
+  object?: IndirectObject
+  /** True for the extra xref stream of a hybrid file. */
+  isHybrid?: boolean
 }
 
 /** Finds the last `startxref` and the offset it gives. */
@@ -64,7 +69,7 @@ export function readXrefTable(file: Source, offset: number): XrefSection | null 
 
   const trailer = parseValue(lexer)
   if (trailer?.type !== 'dict') return null
-  return { kind: 'table', span: { source: file.id, start: keyword.start, end: trailer.span.end }, entries, trailer }
+  return { kind: 'table', revision: 1, span: { source: file.id, start: keyword.start, end: trailer.span.end }, entries, trailer }
 }
 
 /** Finds the last classic table without trusting `startxref`. */

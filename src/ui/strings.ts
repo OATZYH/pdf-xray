@@ -1,4 +1,5 @@
 // All Thai UI text lives here. PDF terms stay in English.
+import type { Problem } from '../pdf/structure/document.ts'
 import type { TraceStep } from '../pdf/trace/trace.ts'
 
 export const strings = {
@@ -16,6 +17,20 @@ export const strings = {
   pageFailed: 'แสดงผลหน้านี้ไม่สำเร็จ',
   inspectFailed: 'อ่านโครงสร้างไฟล์ไม่สำเร็จ',
   noHeader: 'ไม่พบ header ของ PDF',
+  openFile: 'เปิดไฟล์ PDF',
+  dropHint: 'หรือลากไฟล์มาวางที่นี่',
+  openFailed: 'เปิดไฟล์นี้ไม่สำเร็จ',
+  notPdf: 'ไฟล์นี้ไม่ใช่ PDF หรือเสียหายจนอ่านโครงสร้างไม่ได้',
+  encrypted: 'ไฟล์นี้ถูกเข้ารหัส (มี /Encrypt ใน trailer) ซึ่ง pdf-xray ยังไม่รองรับ',
+  largeFile: (megabytes: number) =>
+    `ไฟล์นี้มีขนาด ${megabytes.toLocaleString('th-TH')} MB เกิน 30 MB ที่ออกแบบไว้ อาจทำงานช้าหรือใช้หน่วยความจำมาก`,
+  privacy: 'ไฟล์จะถูกอ่านในเบราว์เซอร์เท่านั้น ไม่มีการอัปโหลด',
+  previousPage: 'หน้าก่อนหน้า',
+  nextPage: 'หน้าถัดไป',
+  pageNumber: 'เลขหน้า',
+  zoomIn: 'ขยาย',
+  zoomOut: 'ย่อ',
+  problems: (count: number) => `พบปัญหาในไฟล์ ${count} รายการ`,
   noContent: 'หน้านี้ไม่มี content stream',
   fileSize: (size: number) => `${size.toLocaleString('th-TH')} ไบต์`,
 }
@@ -32,10 +47,20 @@ export function stepLabel({ kind, num, text }: TraceStep): string {
     case 'page': return `Page obj ${num}`
     case 'pages': return `Pages obj ${num}`
     case 'catalog': return `Catalog obj ${num}`
+    case 'object-stream': return `ObjStm obj ${num} [${text}]`
     case 'xref-row': return `xref row ${num}`
     case 'byte': return `byte ${num}`
     case 'trailer': return 'trailer'
     case 'startxref': return `startxref ${num}`
     case 'header': return 'header'
+  }
+}
+
+export function problemLabel({ code, num }: Problem): string {
+  switch (code) {
+    case 'no-xref': return 'อ่าน xref จากตำแหน่งที่ startxref ระบุไม่ได้'
+    case 'stream-length': return `obj ${num}: ค่า /Length ไม่ตรงกับข้อมูลจริง จึงหา endstream แทน`
+    case 'stream-damaged': return `obj ${num}: ข้อมูล stream เสียหาย แสดงเท่าที่ถอดรหัสได้`
+    case 'stream-too-large': return `obj ${num}: stream ถอดรหัสแล้วใหญ่เกินขีดจำกัด จึงแสดงเพียงบางส่วน`
   }
 }
