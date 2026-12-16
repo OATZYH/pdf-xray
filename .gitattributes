@@ -1,0 +1,2 @@
+# PDF offsets are counted in bytes, so Git must never change line endings in these files.
+*.pdf binary

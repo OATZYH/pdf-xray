@@ -1,0 +1,176 @@
+{
+ "objects": {
+  "catalog": 53,
+  "info": 54,
+  "pages": 17,
+  "page1": 18,
+  "page2": 19,
+  "page3": 20,
+  "page1_contents": [
+   22,
+   23
+  ],
+  "page2_contents": 29,
+  "page3_contents": 36,
+  "free": 21
+ },
+ "xref": 29346,
+ "size": 30606,
+ "components": [
+  [
+   1,
+   "Standard-14 fonts (Helvetica, Helvetica-Bold, Times-Roman, Times-Italic, Courier)",
+   "Type1, WinAnsiEncoding"
+  ],
+  [
+   1,
+   "Text operators Tj, TJ (kerning), ', \"",
+   "content stream A"
+  ],
+  [
+   1,
+   "Text state Tc, Tw, Tz, Ts, TL, Tr 0/1/2",
+   "content stream A"
+  ],
+  [
+   1,
+   "Literal string escapes \\( \\) \\\\ \\101 and a hex string <...>",
+   "content stream A"
+  ],
+  [
+   1,
+   "Rotated text via cm",
+   "content stream A"
+  ],
+  [
+   1,
+   "Thai text in an embedded subset TrueType font (Type0, Identity-H, ToUnicode)",
+   "content stream B"
+  ],
+  [
+   1,
+   "Type3 font with two glyph procedures (star, diamond)",
+   "content stream B"
+  ],
+  [
+   1,
+   "White-on-white hidden text",
+   "content stream B"
+  ],
+  [
+   1,
+   "Page /Contents is an ARRAY of two streams: Flate + ASCIIHex",
+   "page 1"
+  ],
+  [
+   2,
+   "JPEG image XObject (DCTDecode) with an invisible OCR text layer (Tr 3) on top",
+   "/Im1"
+  ],
+  [
+   2,
+   "RGB image with soft mask (/SMask), FlateDecode + PNG predictors 15 (Sub/Up rows)",
+   "/Im2"
+  ],
+  [
+   2,
+   "Indexed colour image, 2 bits per pixel, LZWDecode",
+   "/Im3"
+  ],
+  [
+   2,
+   "Stencil image mask (/ImageMask true), RunLengthDecode, painted with the fill colour",
+   "/Im4"
+  ],
+  [
+   2,
+   "Inline image BI ... ID ... EI with abbreviated keys and /AHx filter",
+   "content stream"
+  ],
+  [
+   2,
+   "Image clipped by a circular path (W n)",
+   "content stream"
+  ],
+  [
+   2,
+   "Table built from filled rects, stroked grid lines and cell text",
+   "content stream"
+  ],
+  [
+   2,
+   "Equations: Times-Italic + Symbol font, superscript via Ts, fraction bars and radical overline as paths",
+   "content stream"
+  ],
+  [
+   2,
+   "Marked content /Span << /ActualText (UTF-16BE) >> BDC ... EMC",
+   "content stream"
+  ],
+  [
+   3,
+   "Form XObject (LZWDecode) used twice, with a nested form XObject inside",
+   "/Badge, /Dot"
+  ],
+  [
+   3,
+   "Bezier curves, dash patterns, line caps and joins",
+   "content stream"
+  ],
+  [
+   3,
+   "Fill rules: B, f (nonzero) vs f* (even-odd)",
+   "content stream"
+  ],
+  [
+   3,
+   "Transparency: ExtGState with /ca /CA /BM Multiply",
+   "/GS1"
+  ],
+  [
+   3,
+   "Axial shading (ShadingType 2, FunctionType 2) clipped with W n",
+   "/Sh1"
+  ],
+  [
+   3,
+   "Optional content group (layer) via /OC BDC ... EMC and /OCProperties",
+   "/MC0"
+  ],
+  [
+   3,
+   "Page content uses a filter chain [/ASCII85Decode /FlateDecode]",
+   "page 3"
+  ],
+  [
+   3,
+   "Annotations: Link /URI, Link /Dest (GoTo), Text (sticky note), Square with /AP",
+   "/Annots"
+  ],
+  [
+   3,
+   "Interactive form (AcroForm): text field and checkbox widgets with appearance streams",
+   "/AcroForm"
+  ],
+  [
+   0,
+   "Document outline (bookmarks), one title in UTF-16BE Thai",
+   "/Outlines"
+  ],
+  [
+   0,
+   "XMP metadata stream (uncompressed) and an /Info dictionary",
+   "/Metadata, /Info"
+  ],
+  [
+   0,
+   "Free xref entry: object 21 is unused (gen 1), linked from entry 0",
+   "xref"
+  ],
+  [
+   0,
+   "Binary comment on line 2 (%âãÏÓ) and a classic xref table",
+   "header, xref"
+  ]
+ ]
+}
