@@ -16,7 +16,11 @@ export type DocumentInfo = {
 }
 
 /** A decoded source, ready to show in a pane. */
-export type SourceView = Source & { rows: Rows }
+export type SourceView = Source & {
+  rows: Rows
+  /** One row per operation. Only for content streams. */
+  pretty?: Rows
+}
 
 export type PageInfo = {
   items: Item[]

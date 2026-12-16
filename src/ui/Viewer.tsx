@@ -30,6 +30,7 @@ export function Viewer({ file }: { file: OpenFile }) {
   const [hover, setHover] = useState<Selection | null>(null)
   const [pinned, setPinned] = useState<Selection | null>(null)
   const [treeOpen, setTreeOpen] = useState(false)
+  const [isPretty, setPretty] = useState(false)
   const [isHex, setHex] = useState(false)
   const [isQpdfOpen, setQpdfOpen] = useState(false)
   const tree = useRef<PanelImperativeHandle>(null)
@@ -103,8 +104,13 @@ export function Viewer({ file }: { file: OpenFile }) {
   const highlights = useMemo(() => highlightsOf(selection), [selection])
   const rawSections = useMemo<ByteSection[]>(() => [{ id: { kind: 'file' }, bytes, rows: info.rows }], [bytes, info])
   const decodedSections = useMemo<ByteSection[]>(
-    () => [...(page?.sources ?? []), ...extraSources].map((source) => ({ ...source, title: sourceTitle(source.id) })),
-    [page, extraSources],
+    () => 
+      [...(page?.sources ?? []), ...extraSources].map((source) => ({
+        ...source,
+        title: sourceTitle(source.id),
+        rows: (isPretty && source.pretty) || source.rows,
+      })),
+    [page, extraSources, isPretty],
   )
   const listProps = { highlights, scrollKey: pinned, onHover: hoverByte, onLeave: leave, onPin: () => setPinned(hover) }
 
@@ -202,7 +208,10 @@ export function Viewer({ file }: { file: OpenFile }) {
         <Panel id="data" minSize="20%">
           <Group orientation="vertical">
             <Panel id="decoded" minSize="15%">
-              <Pane title={strings.decodedStream}>
+              <Pane
+                title={strings.decodedStream}
+                actions={<button type="button" aria-pressed={isPretty} onClick={() => setPretty(!isPretty)}>{strings.pretty}</button>}
+              >
                 {page && page.sources.length === 0 ? (
                   <p className="note">{strings.noContent}</p>
                 ) : (

@@ -16,6 +16,5 @@ Read first: `docs/architecture.md`, `docs/adr/`, `docs/implementation-plan.md`. 
 - Only `fixtures/sample.pdf` is used in automated tests. Use the other fixtures for manual checks (ADR-008).
 - Thai UI text goes in `src/ui/strings.ts`. PDF terms stay in English.
 - Never edit `third_party/`. Don't edit generated files; change `scripts/prepare.ts`.
-- Comments starting with `STUB:` name the feature that replaces them.
 
 There is no design system yet. The colours in `src/index.css` are placeholders.

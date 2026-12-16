@@ -1,8 +1,17 @@
 # pdf-xray
 
-A learning tool that shows a rendered PDF page next to the raw data behind it. Hovering a letter will highlight the operator, object and file bytes that produced it. Everything runs in the browser.
+A learning tool that shows a rendered PDF page next to the raw data behind it. Hover a letter to see the operator, object and file bytes that produced it, or hover the bytes to see what they draw. Everything runs in the browser, and your file is never uploaded.
 
-**Status:** walking skeleton. It draws the bundled sample file and shows its raw bytes. Hovering, the decoded stream, the object tree and opening your own files aren't built yet. See the [implementation plan](docs/implementation-plan.md).
+## What you can do
+
+- **Hover** anything on the page, in the decoded stream, in the raw bytes or in the object tree. **Click** to pin it, and press Esc to let go.
+- **Alt + scroll** to reach items underneath others.
+- Show invisible content, such as OCR text layers and white-on-white text.
+- Switch the raw bytes to hex, or put one operator per line in the decoded stream.
+- Browse every revision and xref section, including files with a broken xref.
+- Compare text positions with pdf.js, and object offsets with pasted `qpdf --show-xref` output.
+
+Encrypted PDFs aren't supported. The [implementation plan](docs/implementation-plan.md) lists what was checked and the known limits.
 
 ## Run it
 
@@ -35,4 +44,5 @@ bun run dev      # then open the URL it prints, ending in /pdf-xray/
 
 ## Third-party data
 
-`third_party/adobe-core14-afm/` holds Adobe's Core 14 AFM files, unmodified, with their licence in `MustRead.html`.
+- `third_party/adobe-core14-afm/`: Adobe's Core 14 AFM files, unmodified, with their licence in `MustRead.html`.
+- `third_party/adobe-glyph-list/`: the Adobe Glyph List, unmodified, with its `LICENSE.md`.

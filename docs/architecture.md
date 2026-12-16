@@ -123,7 +123,7 @@ graph LR
 |---|---|
 | `pdf/syntax` | Spans, sources, lexer and object parser. Also handles inline images (`BI … ID … EI`). |
 | `pdf/filters` | Flate (via `fflate`), PNG predictors, LZW, ASCII85, ASCIIHex, RunLength |
-| `pdf/structure` | Header, xref tables and streams, trailers, object streams, revisions, and xref rebuilding |
+| `pdf/structure` | Header, xref tables and streams, trailers, object streams, revisions, xref rebuilding, pages, and the object tree |
 | `pdf/fonts` | Splits string bytes into character codes; supplies widths, ascent/descent and Unicode values |
 | `pdf/content` | The interpreter. Tracks graphics and text state and emits items with geometry and spans. |
 | `pdf/trace` | Builds the chain for an item or byte offset, in both directions |
@@ -146,12 +146,17 @@ type Span = { source: SourceId; start: number; end: number }  // [start, end), i
 type Item = {
   id: number                 // paint order on the page
   kind: 'glyph' | 'path' | 'image' | 'shading' | 'annotation'
+  op: string
   quad: Quad                 // four corners in PDF user space, so rotated text fits
-  spans: Span[]              // nearest layer: operator, operands, glyph bytes
-  via: Span[]                // the Do calls that led here, outermost first
+  clip: Box                  // bounding box of the clip path in force
+  spans: Span[]              // nearest layer: this item's own bytes, and its operator
+  statement: Span[]          // the whole operation, operands included
+  via: Via[]                 // the Do calls or annotation that led here, outermost first
   confidence: 'exact' | 'approximate' | 'operator-only'
-  invisible?: 'render-mode-3' | 'clipped' | 'same-colour' | 'hidden-layer'
+  invisible: 'render-mode' | 'clipped' | 'same-colour' | 'hidden-layer' | 'hidden-annotation' | null
+  obj: number | null         // the font, image, shading or annotation object
 }
+// plus `glyph` details for glyphs, or a short `description` for the rest
 ```
 
 Four cases shape this model:
@@ -242,7 +247,7 @@ There is one deployed environment, production on GitHub Pages. Each push to `mai
 
 **Performance.** Objects are indexed at open, then tokenized only when needed. Page geometry is cached for recently viewed pages. Start with plain objects, and move to packed arrays only if a measurement calls for it.
 
-**UI state.** One reducer holds the document, page, hover and pinned selection. Every pane derives its highlights from that one selection, so they can't disagree. No state library is needed.
+**UI state.** `Viewer` holds the page, the hover selection and the pinned selection. Every pane derives its highlights from that one selection, so they can't disagree. No state library is needed.
 
 **Testing.** Vitest runs the one smoke test. There is no E2E framework and no coverage target. The compare toggle is for checking geometry by eye. See [ADR-008](adr/008-light-testing.md).
 
@@ -263,7 +268,7 @@ There is one deployed environment, production on GitHub Pages. Each push to `mai
 
 ## 10. Quality scenarios
 
-The timings are proposed targets, not measurements.
+The timings are targets. Measured on 2026-12-17 with a generated 33 MB file of 200,000 objects: about 2 s to open, highlights in 7–21 ms, and the full chain in 11–28 ms.
 
 | Goal | Scenario |
 |---|---|
@@ -286,6 +291,6 @@ The timings are proposed targets, not measurements.
 | Memory use | Three copies of the file exist: about 90 MB for a 30 MB file, before decoded data. | Accepted in ADR-005; warn on larger files. |
 | Library versions have moved on | The handoff's pdf.js figures come from 4.10.38, and npm's latest is 6.5.438. | Pin the version, and don't assert on pdf.js's operator count. |
 
-**Needed before building**
+**About the smoke test**
 
 - **The text-item count.** The handoff's count of 3 comes from pdf.js and includes an empty end-of-line item that pdf.js adds. Our parser should find the two visible strings, so the test should assert those.

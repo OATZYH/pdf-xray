@@ -49,6 +49,7 @@ export const strings = {
   showInvisible: 'แสดงสิ่งที่มองไม่เห็น',
   invisibleCount: (count: number) => `${count} รายการ`,
   stack: (count: number) => `ซ้อนกันตรงนี้ ${count} รายการ (Alt + เลื่อนล้อเมาส์เพื่อสลับ)`,
+  pretty: 'จัดบรรทัดตาม operator',
   noContent: 'หน้านี้ไม่มี content stream',
   fileSize: (size: number) => `${size.toLocaleString('th-TH')} ไบต์`,
 }

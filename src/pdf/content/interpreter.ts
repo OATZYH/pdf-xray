@@ -223,7 +223,8 @@ class Interpreter {
   }
 
   #add(item: NewItem) {
-    if (this.items.length >= MAX_ITEMS) return
+    // Absurd numbers in a damaged file can overflow. Such an item has no place on the page.
+    if (this.items.length >= MAX_ITEMS || !item.quad.every(Number.isFinite)) return
     const invisible = this.#whyInvisible(item)
     this.items.push({ ...item, id: this.items.length, clip: this.#state.clip, via: this.#via, invisible })
 

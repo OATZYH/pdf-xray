@@ -1,3 +1,4 @@
+import { prettyRows } from '../pdf/content/pretty.ts'
 import { parse, type PdfDocument } from '../pdf/index.ts'
 import { fileRows, verbatimRows } from '../pdf/syntax/rows.ts'
 import type { Source } from '../pdf/syntax/span.ts'
@@ -31,7 +32,7 @@ const api: InspectorApi = {
     const { items, sources } = opened().page(index)
     return {
       items,
-      sources: sources.map(view),
+      sources: sources.map((source) => ({ ...view(source), pretty: prettyRows(source) })),
       problems: opened().structure.problems,
     }
   },

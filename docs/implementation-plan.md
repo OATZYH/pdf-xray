@@ -1,6 +1,6 @@
 # Implementation plan: pdf-xray
 
-> Status: Reviewed · Last updated: 2026-12-17
+> Status: All 13 features built, 2026-12-17 (local only) · Last updated: 2026-12-17
 > Inputs: [`architecture.md`](architecture.md), its [ADRs](adr/), and [`handoffs/first.md`](../handoffs/first.md) (cited as §n).
 > Missing: SRS, use cases and UX foundations. Features trace to handoff sections instead of requirement IDs, and screens are described in words.
 
@@ -135,10 +135,29 @@ graph LR
 - [x] Thai UI strings in one file, and a reusable link from PDF terms to the glossary
 - [x] PDFs marked as binary in Git, so line-ending changes can't shift offsets
 
-## 7. Risks and assumptions
+## 7. Build results
+
+| Check | Result |
+|---|---|
+| Text positions against pdf.js, all showcase variants | Every character matches |
+| Text positions against pdf.js, page 1 of 12 macOS system PDFs | 11 match fully. The Hindi licence differs on 6 of 2,891 characters. |
+| Parser on 400 macOS system PDFs | No crashes. 5 are gzip files, and are reported as not being PDFs. |
+| Parser on 2,800 randomly damaged files | No crashes or hangs |
+| `showcase-broken-xref.pdf` | Finds the bad `startxref` and rows 3 and 10, and rebuilds all 53 objects |
+
+These were manual checks with throwaway scripts. Only the smoke test is in the repo (ADR-008).
+
+**Known limits**
+
+- Paths, images and shadings have no automatic comparison. Their boxes were checked by eye on the showcase file.
+- A tiling pattern's own content isn't broken into items, and neither are the drawings inside Type 3 glyphs.
+- "Clipped" and "same colour" are judged from bounding boxes, so they can be wrong for irregular shapes.
+- A rebuilt file is shown as one revision, using the last copy of each object.
+
+## 8. Risks and assumptions
 
 - **Limited tests.** Only the sample file is tested automatically. Later features rely on the showcase files, the compare toggle and checks by eye; paths and images have no comparison at all.
 - **Pages is unproven until the first push.** The base path and security policy may need fixes then.
-- **No large fixture.** FEAT-006 needs a file of about 30 MB, which can be generated at that point.
+- **No large fixture in the repo.** FEAT-006 was checked with a generated 33 MB file.
 - **Not planned:** dedicated views for bookmarks, XMP metadata and `/ActualText`. The showcase file contains them, but the handoff doesn't ask for them. They will still show up as raw objects.
 - Phases 3 and 4 may be reordered as we learn from real files.

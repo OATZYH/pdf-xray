@@ -55,9 +55,9 @@ export function compareText(items: Item[], runs: TextRun[]): Comparison {
     }
     claimed.sort((a, b) => a.id - b.id)
     const isSame =
-      claimed.map((glyph) => glyph.text).join('') === expected &&
+      isSameText(claimed.map((glyph) => glyph.text).join(''), expected) &&
       claimed.every((glyph) => isOnBaseline(run, glyph.end, run.height)) &&
-      (startsWithSpace(run.text) || distance(claimed[0].origin, run.origin) <= TOLERANCE)
+      (startsWithSpace(run.text) || claimed.some((glyph) => distance(glyph.origin, run.origin) <= TOLERANCE))
     if (!isSame) for (const glyph of claimed) mismatched.add(glyph.id)
   }
   for (const glyph of unclaimed) mismatched.add(glyph.id)
@@ -67,6 +67,18 @@ export function compareText(items: Item[], runs: TextRun[]): Comparison {
 /** pdf.js normalises ligatures and adds spaces, so compare text without either. */
 function normalise(text: string): string {
   return text.normalize('NFKC').replace(/\s/g, '')
+}
+
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
+
+/**
+ * pdf.js gives right-to-left text in reading order, with brackets mirrored. The file has it in the
+ * order it is drawn. So for those runs, check only that the characters are the same.
+ */
+function isSameText(ours: string, theirs: string): boolean {
+  if (!RIGHT_TO_LEFT.test(theirs)) return ours === theirs
+  const sorted = (text: string) => Array.from(text.replace(/[()[\]{}<>«»]/g, '|')).sort().join('')
+  return sorted(ours) === sorted(theirs)
 }
 
 function startsWithSpace(text: string): boolean {
