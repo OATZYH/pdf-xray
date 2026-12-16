@@ -2,8 +2,8 @@
   // The parser is checked without browser types, so using a browser API here is an error.
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.pdf.tsbuildinfo",
-    "target": "es2023",
-    "lib": ["ES2023"],
+    "target": "es2024",
+    "lib": ["ES2024"],
     "module": "esnext",
     "types": [],
     "allowArbitraryExtensions": true,
