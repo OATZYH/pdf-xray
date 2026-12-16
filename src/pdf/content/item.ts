@@ -1,3 +1,4 @@
+import type { Box } from '../structure/pages.ts'
 import type { Span } from '../syntax/span.ts'
 import type { Quad } from './geometry.ts'
 
@@ -18,19 +19,37 @@ export type GlyphInfo = {
   end: [number, number]
 }
 
-/** One thing painted on the page. Coordinates are in the page's PDF user space. */
-export type Item = {
+/** A `Do` operator that led to an item, through a form XObject. */
+export type Via = {
+  kind: 'form'
+  /** The object number of the form's stream. */
+  obj: number
+  op: string
+  spans: Span[]
+}
+
+type ItemBase = {
   /** Paint order on the page, and the item's index. */
   id: number
-  kind: 'glyph'
   op: string
+  /** The item's box in the page's PDF user space. */
   quad: Quad
+  /** The bounding box of the clip path in force. */
+  clip: Box
   /** The nearest layer: the bytes of this item alone, and its operator. */
   spans: Span[]
   /** The whole operation, operands included. Glyphs from one operator share it. */
   statement: Span[]
+  /** Outermost first. Tells apart the copies of a form that is drawn more than once. */
+  via: Via[]
   confidence: Confidence
-  /** The object number of the font. */
+  /** The object number of the font, image or shading. */
   obj: number | null
-  glyph: GlyphInfo
 }
+
+/** One thing painted on the page. */
+export type Item = ItemBase &
+  ({ kind: 'glyph'; glyph: GlyphInfo } | { kind: 'path' | 'image' | 'shading'; description: string })
+
+/** An item before it is placed on the page. */
+export type NewItem = Item extends infer I ? (I extends Item ? Omit<I, 'id' | 'clip' | 'via'> : never) : never

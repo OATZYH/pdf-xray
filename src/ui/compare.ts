@@ -20,7 +20,9 @@ type Glyph = { id: number; text: string; origin: [number, number]; end: [number,
  * the glyphs on its baseline, then its text, start and end are checked.
  */
 export function compareText(items: Item[], runs: TextRun[]): Comparison {
-  const glyphs: Glyph[] = items.flatMap(({ id, glyph }) => {
+  const glyphs: Glyph[] = items.flatMap((item) => {
+    if (item.kind !== 'glyph') return []
+    const { id, glyph } = item
     const text = normalise(glyph.text ?? '')
     return text || glyph.text === null ? [{ id, text, origin: glyph.origin, end: glyph.end }] : []
   })

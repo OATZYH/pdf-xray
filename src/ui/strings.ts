@@ -59,6 +59,10 @@ export function confidenceLabel(confidence: Confidence): string {
 export function stepLabel({ kind, num, text }: TraceStep): string {
   switch (kind) {
     case 'glyph': return `glyph ${text ? `"${text}"` : '?'}`
+    case 'path': return `path (${text})`
+    case 'image': return `image ${text}`
+    case 'shading': return `shading ${text}`
+    case 'form': return `${text} @ stream+${num}`
     case 'operator': return `${text} @ stream+${num}`
     case 'value': return text ? `/${text}` : 'value'
     case 'stream': return `stream obj ${num}`

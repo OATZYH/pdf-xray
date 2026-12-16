@@ -16,17 +16,18 @@ test('maps the known sample file', () => {
 
   // One operator per visible string.
   const { items } = page(0)
-  const strings = Map.groupBy(items, (item) => item.statement)
-  expect([...strings.values()].map((glyphs) => glyphs.map(({ glyph }) => glyph.text).join(''))).toEqual([
+  const glyphs = items.filter((item) => item.kind === 'glyph')
+  const strings = Map.groupBy(glyphs, (item) => item.statement)
+  expect([...strings.values()].map((string) => string.map(({ glyph }) => glyph.text).join(''))).toEqual([
     'Hello PDF',
     'PDFGEN demo',
   ])
 
   // The H is one byte of the decoded stream, and the same byte of the file.
-  const [h] = items
+  const [h] = glyphs
   expect(h.glyph.origin).toEqual([24, 136])
   expect(h.spans.map(({ start, end }) => [start, end])).toEqual([[82, 83], [93, 95]])
-  expect(trace(0, 0).map(({ kind, num }) => [kind, num])).toEqual([
+  expect(trace(0, h.id).map(({ kind, num }) => [kind, num])).toEqual([
     ['glyph', undefined],
     ['operator', 93],
     ['byte', 438],

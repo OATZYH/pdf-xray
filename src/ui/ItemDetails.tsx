@@ -11,8 +11,9 @@ export function ItemDetails({ item }: { item: Item }) {
   )
 }
 
-function describe({ glyph }: Item): string {
-  const { code, codeBytes = 1, cid, name, text, font } = glyph
+function describe(item: Item): string {
+  if (item.kind !== 'glyph') return `${item.kind} · ${item.description}`
+  const { code, codeBytes = 1, cid, name, text, font } = item.glyph
   if (code === undefined) return `font ${font} · ${strings.unsupportedCMap}`
   return [
     `<${code.toString(16).toUpperCase().padStart(codeBytes * 2, '0')}>`,

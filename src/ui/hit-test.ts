@@ -5,7 +5,10 @@ import type { Item } from '../pdf/content/item.ts'
 export function itemsAt(items: Item[], x: number, y: number, tolerance: number): Item[] {
   const found: Item[] = []
   for (let i = items.length - 1; i >= 0; i--) {
-    if (isInside(items[i].quad, x, y, tolerance)) found.push(items[i])
+    const { quad, clip } = items[i]
+    const isVisible =
+      x >= clip[0] - tolerance && x <= clip[2] + tolerance && y >= clip[1] - tolerance && y <= clip[3] + tolerance
+    if (isVisible && isInside(quad, x, y, tolerance)) found.push(items[i])
   }
   return found
 }

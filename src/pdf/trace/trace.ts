@@ -1,4 +1,4 @@
-import type { Item } from '../content/item.ts'
+import type { Item, Via } from '../content/item.ts'
 import type { IndirectObject, PdfStructure } from '../structure/document.ts'
 import type { Page } from '../structure/pages.ts'
 import { contains, type DecodedId, type SourceId, sourceKey, type Span } from '../syntax/span.ts'
@@ -8,7 +8,7 @@ import { valueAt } from './value-at.ts'
 /** One hop between an item on the page and the bytes of the file. */
 export type TraceStep = {
   kind:
-    | 'glyph' | 'operator' | 'value' | 'object' | 'stream' | 'font' | 'page' | 'pages' | 'catalog'
+    | 'glyph' | 'path' | 'image' | 'shading' | 'operator' | 'form' | 'value' | 'object' | 'stream' | 'font' | 'page' | 'pages' | 'catalog'
     | 'object-stream' | 'xref-row' | 'byte' | 'trailer' | 'startxref' | 'header'
   /** An object number, or a byte offset for `operator`, `byte` and `startxref`. */
   num?: number
@@ -23,14 +23,33 @@ export type Located = { steps: TraceStep[]; items: number[] }
 
 /** Follows an item down through every layer of the file. */
 export function traceItem(doc: PdfStructure, page: Page, item: Item, strong = item.spans): TraceStep[] {
-  const operator = item.spans.at(-1)!
-  const stream = operator.source.kind === 'decoded' ? operator.source.obj : null
+  const text = item.kind === 'glyph' ? (item.glyph.text ?? undefined) : item.description
+  return [{ kind: item.kind, text, spans: [] }, ...traceOperator(doc, page, item.op, strong, item.obj, item.via)]
+}
+
+/** Follows an operator out through the forms it is in, to the page and the file. */
+function traceOperator(
+  doc: PdfStructure,
+  page: Page,
+  op: string,
+  strong: Span[],
+  resource: number | null,
+  via: Via[],
+): TraceStep[] {
+  const last = strong.at(-1)!
+  const stream = last.source.kind === 'decoded' ? last.source.obj : null
   return [
-    { kind: 'glyph', text: item.glyph.text ?? undefined, spans: [] },
-    { kind: 'operator', text: item.op, num: operator.start, spans: strong, isStrong: true },
+    { kind: 'operator', text: op, num: last.start, spans: strong, isStrong: true },
     ...rawBytes(doc, strong),
     ...(stream === null ? [] : objectStep(doc, stream)),
-    ...(item.obj === null ? [] : objectStep(doc, item.obj)),
+    ...(resource === null ? [] : objectStep(doc, resource)),
+    ...via.toReversed().flatMap(({ op: caller, spans }): TraceStep[] => {
+      const { source, start } = spans.at(-1)!
+      return [
+        { kind: 'form', text: caller, num: start, spans },
+        ...(source.kind === 'decoded' ? objectStep(doc, source.obj) : []),
+      ]
+    }),
     ...pagePath(doc, page),
     ...(stream === null ? [] : location(doc, stream)),
     ...fileEnds(doc),
@@ -72,13 +91,11 @@ export function traceOffset(
     }
   }
   const value = valueAt(object.value, offset)
+  const [first, ...rest] = traceObject(doc, page, object)
   return {
-    steps: [
-      value
-        ? { kind: 'value', text: value.key ?? undefined, spans: [value.span], isStrong: true }
-        : { kind: 'value', spans: [object.span], isStrong: true },
-      ...traceObject(doc, page, object),
-    ],
+    steps: value
+      ? [{ kind: 'value', text: value.key ?? undefined, spans: [value.span], isStrong: true }, first, ...rest]
+      : [{ ...first, isStrong: true }, ...rest], // on `5 0 obj` or `endobj`, so it's the whole object
     items: itemsFrom(items, object.num),
   }
 }
@@ -121,6 +138,19 @@ function traceDecoded(
       items: found.map((item) => item.id),
     }
   }
+  if (page) {
+    // A `Do` that runs a form has no item of its own, but everything in the form comes from it.
+    const callers = items.filter((item) => item.via.some((via) => touches(via.spans)))
+    if (callers.length > 0) {
+      const { via } = callers[0]
+      const depth = via.findIndex(({ spans }) => touches(spans))
+      const { op, spans, obj } = via[depth]
+      return {
+        steps: traceOperator(doc, page, op, spans, obj, via.slice(0, depth)),
+        items: callers.map((item) => item.id),
+      }
+    }
+  }
 
   const row = traceRow(doc, page, items, key, offset)
   if (row) return row
@@ -142,9 +172,15 @@ function traceDecoded(
   return { steps: traceObject(doc, page, stream), items: [] }
 }
 
+/** Items drawn by an object's stream, with its font or image, or through it as a form. */
 function itemsFrom(items: Item[], num: number): number[] {
   return items
-    .filter((item) => item.obj === num || item.spans.some(({ source }) => source.kind === 'decoded' && source.obj === num))
+    .filter(
+      (item) =>
+        item.obj === num ||
+        item.spans.some(({ source }) => source.kind === 'decoded' && source.obj === num) ||
+        item.via.some(({ obj, spans }) => obj === num || spans.some(({ source }) => source.kind === 'decoded' && source.obj === num)),
+    )
     .map((item) => item.id)
 }
 
