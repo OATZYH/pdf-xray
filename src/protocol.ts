@@ -4,6 +4,7 @@ import type { Problem } from './pdf/structure/document.ts'
 import type { TreeNode } from './pdf/structure/tree.ts'
 import type { Rows } from './pdf/syntax/rows.ts'
 import type { DecodedId, Source, SourceId } from './pdf/syntax/span.ts'
+import type { Excerpt, ExcerptRequest } from './pdf/trace/excerpt.ts'
 import type { Origin } from './pdf/trace/origin.ts'
 import type { Located, TraceStep } from './pdf/trace/trace.ts'
 
@@ -41,6 +42,8 @@ export type InspectorApi = {
   /** A decoded stream that isn't part of the page, such as an object stream. */
   getSource(page: number, id: DecodedId): SourceView | null
   xref(): XrefLocation[]
+  /** Short pieces of the file, for the patterns tab. A missing piece comes back as null. */
+  excerpts(requests: ExcerptRequest[]): (Excerpt | null)[]
   treeChildren(id: number | null): TreeNode[]
   trace(page: number, item: number): TraceStep[]
   traceAt(page: number, source: SourceId, offset: number): Located | null

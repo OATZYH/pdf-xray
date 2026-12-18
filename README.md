@@ -5,6 +5,7 @@ A learning tool that shows a rendered PDF page next to the raw data behind it. H
 ## What you can do
 
 - **Hover** anything on the page, in the decoded stream, in the raw bytes or in the object tree. **Click** to pin it, and press Esc to let go.
+- Open the **patterns tab** to see how each component of `showcase.pdf`, such as text, Thai fonts, tables, images, forms and annotations, looks in its content stream and in the raw file. Each card can take you to that item in the inspector.
 - Pick an **example file** from the menu. Each one explains what it shows and what to try.
 - Click the header of a panel on the right to **collapse** it. Collapse both to give the page the full width.
 - **Alt + scroll** to reach items underneath others.

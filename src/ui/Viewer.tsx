@@ -13,6 +13,7 @@ import { ItemDetails } from './ItemDetails.tsx'
 import { ObjectTree } from './ObjectTree.tsx'
 import { PagePane } from './PagePane.tsx'
 import { Pane } from './Pane.tsx'
+import type { Focus } from './PatternsTab.tsx'
 import { QpdfDialog } from './QpdfDialog.tsx'
 import { highlightsOf, type Selection, selectItem } from './selection.ts'
 import { problemLabel, sourceTitle, strings } from './strings.ts'
@@ -23,9 +24,10 @@ export type OpenFile = { name: string; bytes: Uint8Array; info: DocumentInfo; in
 const NO_ITEMS: Item[] = []
 
 /** Everything shown once a file is open. One selection drives the highlights in every pane. */
-export function Viewer({ file }: { file: OpenFile }) {
+/** `focus` opens a page and pins what is at a byte of a decoded stream. */
+export function Viewer({ file, focus }: { file: OpenFile; focus: Focus | null }) {
   const { bytes, info, inspector, renderer } = file
-  const [pageIndex, setPageIndex] = useState(0)
+  const [pageIndex, setPageIndex] = useState(focus?.page ?? 0)
   const [extraSources, setExtraSources] = useState<SourceView[]>([])
   const [page, setPage] = useState<PageInfo | null>(null)
   const [error, setError] = useState(false)
@@ -53,6 +55,23 @@ export function Viewer({ file }: { file: OpenFile }) {
       active = false
     }
   }, [inspector, pageIndex])
+
+  // Tries each offset in turn, and pins the first that something on the page comes from.
+  useEffect(() => {
+    if (!focus || !page) return
+    let active = true
+    const tryFrom = async (offsets: number[]) => {
+      for (const offset of offsets) {
+        const located = await inspector.call('traceAt', focus.page, focus.source, offset)
+        if (!active) return
+        if (located && located.items.length > 0) return setPinned({ ...located, spans: [] })
+      }
+    }
+    tryFrom(focus.offsets).catch(console.error)
+    return () => {
+      active = false
+    }
+  }, [focus, page, inspector])
 
   useEffect(() => {
     const unpin = (event: KeyboardEvent) => event.key === 'Escape' && setPinned(null)

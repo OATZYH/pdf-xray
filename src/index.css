@@ -247,6 +247,7 @@ button:disabled {
 }
 
 .offset {
+  flex: none;
   width: 10ch;
   padding-right: 2ch;
   text-align: right;
@@ -630,4 +631,164 @@ td {
 
 .preset-guide ol {
   padding-left: 1.5em;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.tabs button {
+  border-radius: 4px 4px 0 0;
+}
+
+.tabs [aria-selected='true'] {
+  color: #fff;
+  background: var(--text);
+  border-color: var(--text);
+}
+
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+.patterns {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.patterns-nav {
+  flex: 0 0 240px;
+  padding: 12px;
+  overflow: auto;
+  font-size: 0.85rem;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.patterns-nav h2 {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.patterns-nav ul {
+  padding-left: 1em;
+}
+
+.patterns-nav a {
+  color: var(--text);
+}
+
+.patterns-body {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 24px 48px;
+  overflow: auto;
+  scroll-behavior: smooth;
+}
+
+.patterns-intro {
+  max-width: 900px;
+  padding: 0;
+  background: none;
+  border: 0;
+  display: block;
+}
+
+.patterns-intro h1 {
+  font-size: 1.3rem;
+}
+
+.patterns-intro p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.patterns-group {
+  margin-top: 28px;
+  font-size: 1.1rem;
+}
+
+.pattern {
+  margin-top: 12px;
+  padding: 14px 16px;
+  line-height: 1.6;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  scroll-margin-top: 12px;
+}
+
+.pattern > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.pattern h3 {
+  flex: 1;
+  font-size: 1rem;
+}
+
+.pattern h4 {
+  margin-top: 10px;
+  font-size: 0.85rem;
+}
+
+.pattern > ul {
+  padding-left: 1.5em;
+}
+
+.pattern-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+}
+
+.excerpt {
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.excerpt figcaption {
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.excerpt-rows {
+  padding: 4px 0;
+  overflow-x: auto;
+}
+
+.excerpt-row {
+  display: flex;
+  white-space: pre;
+  font: 12px/18px ui-monospace, Menlo, Consolas, monospace;
+}
+
+.excerpt-row code {
+  font: inherit;
+}
+
+.excerpt-more {
+  padding-left: 12ch;
+  color: var(--muted);
+  font-size: 0.8rem;
 }

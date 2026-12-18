@@ -105,6 +105,12 @@ export function PagePane(props: Props) {
     onPin(stack.items[index])
   }
 
+  // A new pin may be off screen, for example when it was chosen in another pane.
+  useEffect(() => {
+    if (!isPinned) return
+    area.current?.querySelector('.selected')?.scrollIntoView({ block: 'center', inline: 'center' })
+  }, [isPinned, selected, view])
+
   // React's own wheel listener can't stop the page from scrolling, so this one is added by hand.
   useEffect(() => {
     const element = area.current

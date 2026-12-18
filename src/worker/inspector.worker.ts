@@ -1,4 +1,5 @@
 import { prettyRows } from '../pdf/content/pretty.ts'
+import { excerpt } from '../pdf/trace/excerpt.ts'
 import { parse, type PdfDocument } from '../pdf/index.ts'
 import { fileRows, verbatimRows } from '../pdf/syntax/rows.ts'
 import type { Source } from '../pdf/syntax/span.ts'
@@ -50,6 +51,7 @@ const api: InspectorApi = {
       const text = entry.type === 'offset' ? String(entry.offset) : `ObjStm ${entry.stream} [${entry.index}]`
       return [{ num: entry.num, gen: entry.gen, text }]
     }),
+  excerpts: (requests) => requests.map((request) => excerpt(opened().structure, request)),
   treeChildren: (id) => opened().treeChildren(id),
   trace: (page, item) => opened().trace(page, item),
   traceAt: (page, source, offset) => opened().traceAt(page, source, offset),
