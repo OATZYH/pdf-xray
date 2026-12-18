@@ -60,7 +60,7 @@ The only network traffic is loading the app's own files. `qpdf --show-xref` outp
 
 - A static single-page app with no backend ([ADR-001](adr/001-browser-only-static-app.md)).
 - pdf.js draws the page, and our own interpreter works out where each item is and which bytes produced it ([ADR-002](adr/002-pdfjs-for-pixels-only.md)).
-- The parser is hand-written TypeScript with no browser dependencies ([ADR-003](adr/003-hand-written-typescript-parser.md)).
+- The parser is hand-written TypeScript with no browser dependencies ([ADR-003](adr/003-hand-written-typescript-parser.md)). [The parser](parser.md) walks through its layers and the library research behind that choice.
 - Every token carries a span that names its buffer, and every decoded buffer knows where it came from ([ADR-004](adr/004-spans-and-sources.md)).
 - A Web Worker owns the parsed structure. The UI holds copies of the bytes it displays and the geometry of the current page ([ADR-005](adr/005-worker-owns-structure.md)).
 - The raw panes scroll within bounded windows, because a full hex dump is taller than browsers allow ([ADR-006](adr/006-bounded-scroll-windows.md)).
