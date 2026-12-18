@@ -9,3 +9,6 @@ pdf-xray-fixtures.zip
 public/pdfjs/
 public/licenses/
 src/pdf/fonts/generated/
+
+# Cloudflare CLI build output and local state
+.cloudflare/

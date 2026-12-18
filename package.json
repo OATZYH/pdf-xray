@@ -7,6 +7,8 @@
     "prepare-assets": "bun scripts/prepare.ts",
     "dev": "bun run prepare-assets && vite",
     "build": "bun run prepare-assets && tsc -b && vite build",
+    "build:cf": "bun run prepare-assets && tsc -b && vite build --base=/",
+    "deploy": "bun run build:cf && cf deploy ./dist",
     "typecheck": "bun run prepare-assets && tsc -b",
     "test": "bun run prepare-assets && vitest run",
     "lint": "oxlint",
